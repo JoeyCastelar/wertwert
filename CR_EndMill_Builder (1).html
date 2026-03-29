@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CR End Mill Profile Builder</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#080d18; --surface:#0f1629; --surface2:#162038;
+  --border:#1c2c48; --border2:#253a5e;
+  --accent:#00c8ff; --accent-dim:#00638a;
+  --amber:#ffa800; --text:#b8ccde; --text-dim:#3d5474; --text-bright:#deeaf6;
+  --danger:#ff4545; --success:#1de0a0;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:'Rajdhani',sans-serif;background:var(--bg);color:var(--text);display:flex;flex-direction:column;min-height:100vh;overflow:hidden}
+header{background:var(--surface);border-bottom:1px solid var(--border);padding:0 28px;height:52px;display:flex;align-items:center;gap:10px;flex-shrink:0}
+.logo-main{font-family:'Share Tech Mono',monospace;font-size:17px;color:var(--accent);letter-spacing:3px}
+.logo-sub{font-size:11px;color:var(--text-dim);letter-spacing:1px;text-transform:uppercase}
+.header-tag{margin-left:auto;padding:4px 12px;border:1px solid var(--accent-dim);color:var(--accent);font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:2px;border-radius:2px;background:rgba(0,200,255,.06)}
+.app-body{flex:1;display:flex;overflow:hidden}
+.panel-left{width:300px;min-width:300px;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto}
+.section-head{padding:12px 22px 10px;font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:3px;color:var(--accent);text-transform:uppercase;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px}
+.section-head::before{content:'';display:block;width:3px;height:12px;background:var(--accent);border-radius:1px}
+.params-wrap{padding:14px 22px;display:flex;flex-direction:column;gap:12px;border-bottom:1px solid var(--border)}
+.group-lbl{font-family:'Share Tech Mono',monospace;font-size:8px;color:var(--text-dim);letter-spacing:2px;text-transform:uppercase;padding:6px 0 2px;border-top:1px solid var(--border);margin-top:2px}
+.group-lbl.first{border-top:none;padding-top:0;margin-top:0}
+.param-row{display:flex;flex-direction:column;gap:4px}
+.param-top{display:flex;justify-content:space-between;align-items:baseline}
+.param-name{font-size:12px;font-weight:700;color:var(--text-bright)}
+.param-unit{font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--text-dim);letter-spacing:1px}
+.param-input{width:100%;padding:8px 13px;background:var(--surface2);border:1px solid var(--border);border-radius:3px;color:var(--text-bright);font-family:'Share Tech Mono',monospace;font-size:18px;outline:none;transition:border-color .15s,box-shadow .15s;-moz-appearance:textfield;appearance:textfield}
+.param-input::-webkit-inner-spin-button,.param-input::-webkit-outer-spin-button{-webkit-appearance:none}
+.param-input:focus{border-color:var(--accent);box-shadow:0 0 0 2px rgba(0,200,255,.12)}
+.param-input.err{border-color:var(--danger);box-shadow:0 0 0 2px rgba(255,69,69,.12)}
+.param-hint{font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--text-dim);min-height:11px;transition:color .15s}
+.param-hint.err{color:var(--danger)}
+.derived-wrap{padding:12px 22px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:7px}
+.derived-row{display:flex;justify-content:space-between;align-items:baseline}
+.derived-lbl{font-size:10px;color:var(--text-dim);font-family:'Share Tech Mono',monospace}
+.derived-val{font-size:11px;font-family:'Share Tech Mono',monospace;color:var(--amber)}
+.actions-wrap{padding:14px 22px;margin-top:auto;display:flex;flex-direction:column;gap:9px}
+.btn{width:100%;padding:11px;border-radius:3px;border:none;font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:2px;text-transform:uppercase;cursor:pointer;transition:all .15s}
+.btn-export{background:var(--accent);color:#050d1a;font-weight:bold}
+.btn-export:hover{background:#40d8ff;box-shadow:0 0 20px rgba(0,200,255,.25)}
+.btn-export:disabled{background:var(--accent-dim);color:rgba(5,13,26,.5);cursor:not-allowed;box-shadow:none}
+.btn-reset{background:transparent;color:var(--text-dim);border:1px solid var(--border)}
+.btn-reset:hover{border-color:var(--border2);color:var(--text)}
+.panel-right{flex:1;display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.preview-header{padding:0 22px;height:40px;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:14px;flex-shrink:0}
+.preview-label{font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--accent);letter-spacing:3px;text-transform:uppercase}
+.preview-desc{font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--text-dim)}
+.scale-pill{margin-left:auto;padding:3px 10px;background:var(--surface2);border:1px solid var(--border);border-radius:2px;font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--text-dim)}
+.preview-area{flex:1;display:flex;align-items:center;justify-content:center;padding:20px 28px;overflow:auto;background:var(--bg)}
+#profileSVG{width:100%;max-width:1040px;height:auto;display:block;filter:drop-shadow(0 4px 24px rgba(0,0,0,.5))}
+.status-bar{height:34px;padding:0 22px;background:var(--surface);border-top:1px solid var(--border);display:flex;align-items:center;gap:20px;flex-shrink:0}
+.stat-item{display:flex;gap:5px;align-items:baseline}
+.stat-key{font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--text-dim);letter-spacing:1px}
+.stat-val{font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--amber)}
+.stat-ok{font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--success)}
+.stat-err{font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--danger)}
+</style>
+
+
+</head>
+<body>
+<header>
+  <span class="logo-main">CR END MILL</span>
+  <span class="logo-sub">Corner Radius End Mill Profile Builder</span>
+  <div class="header-tag">DXF EXPORT</div>
+</header>
+<div class="app-body">
+  <aside class="panel-left">
+    <div class="section-head">Parameters</div>
+    <div class="params-wrap">
+      <div class="group-lbl first">Cutting Geometry</div>
+      <div class="param-row">
+        <div class="param-top"><span class="param-name">Cutting Diameter</span><span class="param-unit">IN</span></div>
+        <input type="number" class="param-input" id="inpD" value="0.5" step="0.0625" min="0.0625">
+        <div class="param-hint" id="hintD">Cutting OD</div>
+      </div>
+      <div class="param-row">
+        <div class="param-top"><span class="param-name">Corner Radius</span><span class="param-unit">IN</span></div>
+        <input type="number" class="param-input" id="inpR" value="0.05" step="0.005" min="0.001">
+        <div class="param-hint" id="hintR">Must be &lt; D/2 and &lt; LOC</div>
+      </div>
+      <div class="param-row">
+        <div class="param-top"><span class="param-name">Length of Cut</span><span class="param-unit">IN</span></div>
+        <input type="number" class="param-input" id="inpLOC" value="1.25" step="0.05" min="0.05">
+        <div class="param-hint" id="hintLOC">CR &lt; LOC &lt; OAL</div>
+      </div>
+      <div class="group-lbl">Shank Geometry</div>
+      <div class="param-row">
+        <div class="param-top"><span class="param-name">Shank Diameter</span><span class="param-unit">IN</span></div>
+        <input type="number" class="param-input" id="inpSD" value="0.5" step="0.0625" min="0.0625">
+        <div class="param-hint" id="hintSD">If SD &gt; D — 30° taper from LOC line</div>
+      </div>
+      <div class="param-row">
+        <div class="param-top"><span class="param-name">Overall Length</span><span class="param-unit">IN</span></div>
+        <input type="number" class="param-input" id="inpOAL" value="3.0" step="0.25" min="0.25">
+        <div class="param-hint" id="hintOAL">Must be &gt; LOC + taper run</div>
+      </div>
+    </div>
+    <div class="section-head">Derived Values</div>
+    <div class="derived-wrap">
+      <div class="derived-row"><span class="derived-lbl">Cutting Radius</span><span class="derived-val" id="drvCR">—</span></div>
+      <div class="derived-row"><span class="derived-lbl">Shank Radius</span><span class="derived-val" id="drvSR">—</span></div>
+      <div class="derived-row"><span class="derived-lbl">End Face Height</span><span class="derived-val" id="drvFace">—</span></div>
+      <div class="derived-row"><span class="derived-lbl">Taper Axial Length</span><span class="derived-val" id="drvTaper">—</span></div>
+      <div class="derived-row"><span class="derived-lbl">Shank Length</span><span class="derived-val" id="drvShank">—</span></div>
+    </div>
+    <div class="actions-wrap">
+      <button class="btn btn-export" id="btnExport" onclick="exportDXF()">&#9660; &nbsp;Export DXF</button>
+      <button class="btn btn-reset" onclick="resetDefaults()">Reset to Defaults</button>
+    </div>
+  </aside>
+  <main class="panel-right">
+    <div class="preview-header">
+      <span class="preview-label">Profile Preview</span>
+      <span class="preview-desc">— Radial Half-Section from Centreline</span>
+      <span class="scale-pill" id="scalePill">Scale — —</span>
+    </div>
+    <div class="preview-area">
+      <svg id="profileSVG" viewBox="0 0 980 420" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
+    <div class="status-bar">
+      <div class="stat-item"><span class="stat-key">D:</span><span class="stat-val" id="stD">—</span></div>
+      <div class="stat-item"><span class="stat-key">SD:</span><span class="stat-val" id="stSD">—</span></div>
+      <div class="stat-item"><span class="stat-key">LOC:</span><span class="stat-val" id="stLOC">—</span></div>
+      <div class="stat-item"><span class="stat-key">CR:</span><span class="stat-val" id="stR">—</span></div>
+      <div class="stat-item"><span class="stat-key">OAL:</span><span class="stat-val" id="stOAL">—</span></div>
+      <div class="stat-item" id="stStatus"><span class="stat-ok">&#10003; VALID</span></div>
+    </div>
+  </main>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const f4=n=>n.toFixed(4);
+const TAN30=Math.tan(30*Math.PI/180);
+
+function getParams(){
+  return{D:parseFloat($('inpD').value)||0,r:parseFloat($('inpR').value)||0,
+         LOC:parseFloat($('inpLOC').value)||0,SD:parseFloat($('inpSD').value)||0,
+         OAL:parseFloat($('inpOAL').value)||0};
+}
+
+function taperRun(p){
+  if(p.SD<=p.D)return 0;
+  // 30° from centerline: tan(30°) = radial_rise / axial_run → axial_run = radial_rise / tan(30°)
+  return((p.SD-p.D)/2)/TAN30;
+}
+
+function validate(p){
+  const e=[];
+  if(!p.D||p.D<=0)e.push({f:'D',m:'Must be > 0'});
+  if(!p.r||p.r<=0)e.push({f:'r',m:'Must be > 0'});
+  if(!p.LOC||p.LOC<=0)e.push({f:'LOC',m:'Must be > 0'});
+  if(!p.SD||p.SD<=0)e.push({f:'SD',m:'Must be > 0'});
+  if(!p.OAL||p.OAL<=0)e.push({f:'OAL',m:'Must be > 0'});
+  if(p.r>=p.D/2)e.push({f:'r',m:`Must be < D/2 (${f4(p.D/2)})`});
+  if(p.r>=p.LOC)e.push({f:'r',m:'Must be < LOC'});
+  if(p.LOC>=p.OAL)e.push({f:'LOC',m:'Must be < OAL'});
+  const tr=taperRun(p);
+  if(tr>0&&(p.LOC+tr)>=p.OAL)e.push({f:'OAL',m:`Too short for taper (min ${f4(p.LOC+tr+0.01)})`});
+  return e;
+}
+
+function updateUI(p,errs){
+  const fields=[
+    {k:'D',id:'D',hint:()=>'Cutting OD'},
+    {k:'r',id:'R',hint:()=>`Must be < D/2 (${f4(p.D/2)}) and < LOC`},
+    {k:'LOC',id:'LOC',hint:()=>`CR < LOC < OAL`},
+    {k:'SD',id:'SD',hint:()=>p.SD>p.D?`30\u00b0 taper \u2192 ${f4(taperRun(p))}" axial`:'SD = D \u2014 no taper'},
+    {k:'OAL',id:'OAL',hint:()=>taperRun(p)>0?`Must be > LOC + taper (${f4(p.LOC+taperRun(p))})`:'Must be > LOC'},
+  ];
+  fields.forEach(({k,id,hint})=>{
+    const hEl=$('hint'+id),iEl=$('inp'+id);
+    const err=errs.find(e=>e.f===k);
+    hEl.textContent=err?'\u26a0 '+err.m:hint();
+    hEl.className='param-hint'+(err?' err':'');
+    iEl.className='param-input'+(err?' err':'');
+  });
+  const tr=taperRun(p);
+  $('drvCR').textContent=f4(p.D/2)+' in';
+  $('drvSR').textContent=f4(p.SD/2)+' in';
+  $('drvFace').textContent=f4(p.D/2-p.r)+' in';
+  $('drvTaper').textContent=tr>0?f4(tr)+' in':'N/A';
+  $('drvShank').textContent=errs.length===0?f4(p.OAL-p.LOC-tr)+' in':'—';
+  $('stD').textContent=f4(p.D)+'"';$('stSD').textContent=f4(p.SD)+'"';
+  $('stLOC').textContent=f4(p.LOC)+'"';$('stR').textContent=f4(p.r)+'"';
+  $('stOAL').textContent=f4(p.OAL)+'"';
+  $('stStatus').innerHTML=errs.length===0?'<span class="stat-ok">\u2713 VALID GEOMETRY</span>'
+    :`<span class="stat-err">\u2717 ${errs.length} ERROR${errs.length>1?'S':''}</span>`;
+  $('btnExport').disabled=errs.length>0;
+}
+
+function arrowHead(fx,fy,tx,ty,color,sz=6){
+  const dx=tx-fx,dy=ty-fy,len=Math.hypot(dx,dy);
+  if(len<0.001)return'';
+  const ux=dx/len,uy=dy/len,px=-uy,py=ux;
+  const bx=tx-ux*sz,by=ty-uy*sz;
+  return`<polygon points="${tx.toFixed(2)},${ty.toFixed(2)} ${(bx+px*sz*.45).toFixed(2)},${(by+py*sz*.45).toFixed(2)} ${(bx-px*sz*.45).toFixed(2)},${(by-py*sz*.45).toFixed(2)}" fill="${color}"/>`;
+}
+function horizDim(x1,x2,lineY,text,color,extY){
+  if(Math.abs(x2-x1)<4)return'';
+  let s='';
+  if(extY!==undefined){
+    s+=`<line x1="${x1}" y1="${extY}" x2="${x1}" y2="${lineY+2}" stroke="${color}" stroke-width="0.5" stroke-dasharray="4,3" opacity="0.55"/>`;
+    s+=`<line x1="${x2}" y1="${extY}" x2="${x2}" y2="${lineY+2}" stroke="${color}" stroke-width="0.5" stroke-dasharray="4,3" opacity="0.55"/>`;
+  }
+  s+=`<line x1="${x1}" y1="${lineY}" x2="${x2}" y2="${lineY}" stroke="${color}" stroke-width="1"/>`;
+  s+=arrowHead(x2,lineY,x1,lineY,color)+arrowHead(x1,lineY,x2,lineY,color);
+  s+=`<text x="${((x1+x2)/2).toFixed(1)}" y="${lineY-5}" fill="${color}" font-size="10" font-family="Share Tech Mono" text-anchor="middle">${text}</text>`;
+  return s;
+}
+function vertDim(y1,y2,lineX,text,color,extX){
+  if(Math.abs(y2-y1)<4)return'';
+  let s='';
+  if(extX!==undefined){
+    s+=`<line x1="${extX}" y1="${y1}" x2="${lineX-2}" y2="${y1}" stroke="${color}" stroke-width="0.5" stroke-dasharray="4,3" opacity="0.55"/>`;
+    s+=`<line x1="${extX}" y1="${y2}" x2="${lineX-2}" y2="${y2}" stroke="${color}" stroke-width="0.5" stroke-dasharray="4,3" opacity="0.55"/>`;
+  }
+  s+=`<line x1="${lineX}" y1="${y1}" x2="${lineX}" y2="${y2}" stroke="${color}" stroke-width="1"/>`;
+  s+=arrowHead(lineX,y2,lineX,y1,color)+arrowHead(lineX,y1,lineX,y2,color);
+  const my=(y1+y2)/2;
+  s+=`<text x="${lineX-8}" y="${my+1}" fill="${color}" font-size="10" font-family="Share Tech Mono" text-anchor="middle" transform="rotate(-90,${lineX-8},${my+1})">${text}</text>`;
+  return s;
+}
+
+function drawProfile(p){
+  const VW=980,VH=420,PAD_L=94,PAD_R=50,PAD_T=40,PAD_B=118;
+  const drawW=VW-PAD_L-PAD_R,drawH=VH-PAD_T-PAD_B;
+  const R=p.D/2,SR=p.SD/2,tr=taperRun(p),hasTaper=tr>0;
+  const maxR=Math.max(R,SR);
+  const scale=Math.min(drawW/p.OAL,drawH/maxR);
+  const originX=PAD_L+(drawW-p.OAL*scale)/2;
+  const clY=PAD_T+drawH;
+  const sx=v=>originX+v*scale, sy=v=>clY-v*scale;
+  const r_px=p.r*scale;
+  const xTip=sx(0),xLOC=sx(p.LOC),xTaper=sx(p.LOC+tr),xOAL=sx(p.OAL);
+  const yCL=sy(0),yOD=sy(R),ySD=sy(SR);
+  // Arc: start at (0, R-r) [on end face], end at (r, R) [on cutting OD]
+  const arcAX=sx(0),arcAY=sy(R-p.r);
+  const arcBX=sx(p.r),arcBY=sy(R);
+  const arcCX=sx(p.r),arcCY=sy(R-p.r);
+
+  $('scalePill').textContent=`Scale: ${scale.toFixed(1)} px/in`;
+  let s='';
+  s+=`<rect width="${VW}" height="${VH}" fill="#070c18" rx="6"/>`;
+  for(let gx=PAD_L;gx<=VW-PAD_R;gx+=40)s+=`<line x1="${gx}" y1="${PAD_T}" x2="${gx}" y2="${clY+10}" stroke="#0f1c31" stroke-width="0.5"/>`;
+  for(let gy=PAD_T;gy<=clY+10;gy+=40)s+=`<line x1="${PAD_L}" y1="${gy}" x2="${VW-PAD_R}" y2="${gy}" stroke="#0f1c31" stroke-width="0.5"/>`;
+  s+=`<defs>
+    <linearGradient id="gCut" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#223d64"/><stop offset="100%" stop-color="#0d1d35"/>
+    </linearGradient>
+    <linearGradient id="gShank" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#162840"/><stop offset="100%" stop-color="#091421"/>
+    </linearGradient>
+  </defs>`;
+  // Centreline
+  s+=`<line x1="${xTip-18}" y1="${yCL}" x2="${xOAL+16}" y2="${yCL}" stroke="#1b3f6a" stroke-width="1" stroke-dasharray="10,5"/>`;
+  s+=`<text x="${xOAL+20}" y="${yCL+4}" fill="#1b3f6a" font-size="9" font-family="Share Tech Mono">CL</text>`;
+  // LOC divider
+  s+=`<line x1="${xLOC}" y1="${Math.min(yOD,ySD)-4}" x2="${xLOC}" y2="${yCL+56}" stroke="#1e4d6e" stroke-width="1" stroke-dasharray="5,4"/>`;
+  // Shank fill
+  if(hasTaper){
+    s+=`<path d="M ${xLOC},${yCL} L ${xLOC},${yOD} L ${xTaper},${ySD} L ${xOAL},${ySD} L ${xOAL},${yCL} Z" fill="url(#gShank)"/>`;
+  } else {
+    s+=`<path d="M ${xLOC},${yCL} L ${xLOC},${yOD} L ${xOAL},${yOD} L ${xOAL},${yCL} Z" fill="url(#gShank)"/>`;
+  }
+  // Cutting section fill
+  // sweep-flag=1 (CW in SVG) = convex corner radius bulging outward toward tool tip
+  const arcPath=`A ${r_px.toFixed(3)},${r_px.toFixed(3)} 0 0 1 ${arcBX.toFixed(2)},${arcBY.toFixed(2)}`;
+  s+=`<path d="M ${xTip.toFixed(2)},${yCL.toFixed(2)} L ${arcAX.toFixed(2)},${arcAY.toFixed(2)} ${arcPath} L ${xLOC.toFixed(2)},${yOD.toFixed(2)} L ${xLOC.toFixed(2)},${yCL.toFixed(2)} Z" fill="url(#gCut)"/>`;
+  // Outlines — cutting (cyan)
+  s+=`<line x1="${xTip}" y1="${yCL}" x2="${arcAX}" y2="${arcAY}" stroke="#29d4f5" stroke-width="2.3"/>`;
+  s+=`<path d="M ${arcAX.toFixed(2)},${arcAY.toFixed(2)} ${arcPath}" fill="none" stroke="#29d4f5" stroke-width="2.3"/>`;
+  s+=`<line x1="${arcBX}" y1="${arcBY}" x2="${xLOC}" y2="${yOD}" stroke="#29d4f5" stroke-width="2.3"/>`;
+  // Outlines — shank (blue)
+  if(hasTaper){
+    s+=`<line x1="${xLOC}" y1="${yOD}" x2="${xTaper}" y2="${ySD}" stroke="#1892be" stroke-width="2.1"/>`;
+    s+=`<line x1="${xTaper}" y1="${ySD}" x2="${xOAL}" y2="${ySD}" stroke="#1892be" stroke-width="2.1"/>`;
+  } else {
+    s+=`<line x1="${xLOC}" y1="${yOD}" x2="${xOAL}" y2="${yOD}" stroke="#1892be" stroke-width="2.1"/>`;
+  }
+  const rightY=hasTaper?ySD:yOD;
+  s+=`<line x1="${xOAL}" y1="${rightY}" x2="${xOAL}" y2="${yCL}" stroke="#1892be" stroke-width="2.1"/>`;
+  // Labels
+  if(xLOC-xTip>52)s+=`<text x="${((xTip+xLOC)/2).toFixed(1)}" y="${yOD-9}" fill="#29d4f5" font-size="8" font-family="Share Tech Mono" text-anchor="middle" opacity="0.45" letter-spacing="2">CUTTING</text>`;
+  if(xOAL-xTaper>52)s+=`<text x="${((xTaper+xOAL)/2).toFixed(1)}" y="${rightY-9}" fill="#1892be" font-size="8" font-family="Share Tech Mono" text-anchor="middle" opacity="0.4" letter-spacing="2">SHANK</text>`;
+  // 30° angle annotation
+  if(hasTaper&&(xTaper-xLOC)>16){
+    const taperAngleSVG=Math.atan2(ySD-yOD,xTaper-xLOC);
+    const vertAngleSVG=-Math.PI/2;
+    const arcR=Math.min(30,(xTaper-xLOC)*0.6);
+    const ax1=xLOC+arcR*Math.cos(vertAngleSVG),ay1=yOD+arcR*Math.sin(vertAngleSVG);
+    const ax2=xLOC+arcR*Math.cos(taperAngleSVG),ay2=yOD+arcR*Math.sin(taperAngleSVG);
+    s+=`<path d="M ${ax1.toFixed(1)},${ay1.toFixed(1)} A ${arcR},${arcR} 0 0 1 ${ax2.toFixed(1)},${ay2.toFixed(1)}" fill="none" stroke="#ffa800" stroke-width="0.9" stroke-dasharray="3,2"/>`;
+    const midA=(vertAngleSVG+taperAngleSVG)/2,lr=arcR+15;
+    s+=`<text x="${(xLOC+lr*Math.cos(midA)).toFixed(1)}" y="${(yOD+lr*Math.sin(midA)).toFixed(1)}" fill="#ffa800" font-size="9.5" font-family="Share Tech Mono" text-anchor="middle">30\u00b0</text>`;
+  }
+  // Dimensions
+  const AMB='#ffa800',AMB2='#cc8400',BLU='#1892be';
+  const DY1=yCL+44,DY2=yCL+82;
+  s+=vertDim(yCL,yOD,xTip-36,`\u2300${f4(p.D)}"`,AMB,xTip);
+  if(hasTaper)s+=vertDim(yCL,ySD,xOAL+30,`\u2300${f4(p.SD)}"`,BLU,xOAL);
+  s+=horizDim(xTip,xLOC,DY1,`LOC  ${f4(p.LOC)}"`,AMB,yCL);
+  s+=horizDim(xTip,xOAL,DY2,`OAL  ${f4(p.OAL)}"`,AMB2);
+  // Corner radius leader (arc midpoint at 135° in tool space)
+  const midA=135*Math.PI/180;
+  const cPx=arcCX+r_px*Math.cos(midA),cPy=arcCY-r_px*Math.sin(midA);
+  const lLen=Math.max(26,r_px*1.8),lx=cPx-lLen*.707,ly=cPy-lLen*.707;
+  s+=`<circle cx="${cPx.toFixed(2)}" cy="${cPy.toFixed(2)}" r="2.5" fill="#7ad8f8"/>`;
+  s+=`<line x1="${cPx.toFixed(2)}" y1="${cPy.toFixed(2)}" x2="${lx.toFixed(2)}" y2="${ly.toFixed(2)}" stroke="#7ad8f8" stroke-width="0.9"/>`;
+  s+=`<text x="${(lx-3).toFixed(2)}" y="${(ly-4).toFixed(2)}" fill="#7ad8f8" font-size="10" font-family="Share Tech Mono" text-anchor="end">R ${f4(p.r)}"</text>`;
+  s+=`<rect x="0.5" y="0.5" width="${VW-1}" height="${VH-1}" fill="none" stroke="#1a2d4a" stroke-width="1" rx="5.5"/>`;
+  s+=`<text x="${VW-10}" y="${VH-10}" fill="#112030" font-size="8" font-family="Share Tech Mono" text-anchor="end" letter-spacing="2">CR END MILL BUILDER \u00b7 RADIAL HALF SECTION</text>`;
+  $('profileSVG').innerHTML=s;
+}
+
+function generateDXF(p){
+  const mm=v=>v*25.4, f8=n=>n.toFixed(8);
+  const R_mm=mm(p.D/2), r_mm=mm(p.r), SR_mm=mm(p.SD/2);
+  const LOC_mm=mm(p.LOC), OAL_mm=mm(p.OAL), tr_mm=mm(taperRun(p));
+  const tapX_mm=LOC_mm+tr_mm, hasTaper=p.SD>p.D;
+  const N='\r\n';
+
+  function ln(h,x1,y1,x2,y2){
+    return '  0'+N+'LINE'+N+'  5'+N+h+N+
+           '100'+N+'AcDbEntity'+N+
+           '  8'+N+'Profile'+N+
+           '  6'+N+'ByLayer'+N+
+           ' 62'+N+'256'+N+
+           '100'+N+'AcDbLine'+N+
+           ' 10'+N+f8(x1)+N+
+           ' 20'+N+f8(y1)+N+
+           ' 30'+N+'0.0'+N+
+           ' 11'+N+f8(x2)+N+
+           ' 21'+N+f8(y2)+N+
+           ' 31'+N+'0.0'+N;
+  }
+
+  function arc(h,cx,cy,rd,a0,a1){
+    return '  0'+N+'ARC'+N+'  5'+N+h+N+
+           '100'+N+'AcDbEntity'+N+
+           '  8'+N+'Profile'+N+
+           '  6'+N+'ByLayer'+N+
+           ' 62'+N+'256'+N+
+           '100'+N+'AcDbCircle'+N+
+           ' 10'+N+f8(cx)+N+
+           ' 20'+N+f8(cy)+N+
+           ' 30'+N+'0.0'+N+
+           ' 40'+N+f8(rd)+N+
+           '100'+N+'AcDbArc'+N+
+           ' 50'+N+f8(a0)+N+
+           ' 51'+N+f8(a1)+N;
+  }
+
+  const hdr=
+    '  0'+N+'SECTION'+N+
+    '  2'+N+'HEADER'+N+
+    '  9'+N+'$ACADVER'+N+
+    '  1'+N+'AC1015'+N+
+    '  9'+N+'$INSUNITS'+N+
+    ' 70'+N+'4'+N+
+    '  9'+N+'$EXTMIN'+N+
+    ' 10'+N+'0.0'+N+' 20'+N+'0.0'+N+' 30'+N+'0.0'+N+
+    '  9'+N+'$EXTMAX'+N+
+    ' 10'+N+f8(OAL_mm)+N+' 20'+N+f8(Math.max(R_mm,SR_mm))+N+' 30'+N+'0.0'+N+
+    '  0'+N+'ENDSEC'+N;
+
+  const tbl=
+    '  0'+N+'SECTION'+N+'  2'+N+'TABLES'+N+
+    '  0'+N+'TABLE'+N+'  2'+N+'LTYPE'+N+'  5'+N+'28'+N+
+    '100'+N+'AcDbSymbolTable'+N+' 70'+N+'1'+N+
+    '  0'+N+'LTYPE'+N+'  5'+N+'29'+N+
+    '100'+N+'AcDbSymbolTableRecord'+N+'100'+N+'AcDbLinetypeTableRecord'+N+
+    '  2'+N+'Continuous'+N+' 70'+N+'0'+N+'  3'+N+'Solid line'+N+
+    ' 72'+N+'65'+N+' 73'+N+'0'+N+' 40'+N+'0.0'+N+
+    '  0'+N+'ENDTAB'+N+
+    '  0'+N+'TABLE'+N+'  2'+N+'LAYER'+N+'  5'+N+'32'+N+
+    '100'+N+'AcDbSymbolTable'+N+' 70'+N+'1'+N+
+    '  0'+N+'LAYER'+N+'  5'+N+'33'+N+
+    '100'+N+'AcDbSymbolTableRecord'+N+'100'+N+'AcDbLayerTableRecord'+N+
+    '  2'+N+'Profile'+N+' 70'+N+'0'+N+' 62'+N+'7'+N+'  6'+N+'Continuous'+N+
+    '  0'+N+'ENDTAB'+N+
+    '  0'+N+'TABLE'+N+'  2'+N+'BLOCK_RECORD'+N+'  5'+N+'41'+N+
+    '100'+N+'AcDbSymbolTable'+N+' 70'+N+'0'+N+
+    '  0'+N+'BLOCK_RECORD'+N+'  5'+N+'42'+N+
+    '100'+N+'AcDbSymbolTableRecord'+N+'100'+N+'AcDbBlockTableRecord'+N+
+    '  2'+N+'*Model_Space'+N+
+    '  0'+N+'ENDTAB'+N+
+    '  0'+N+'ENDSEC'+N;
+
+  const blk=
+    '  0'+N+'SECTION'+N+'  2'+N+'BLOCKS'+N+
+    '  0'+N+'BLOCK'+N+'  5'+N+'44'+N+
+    '100'+N+'AcDbEntity'+N+'  8'+N+'0'+N+
+    '100'+N+'AcDbBlockBegin'+N+
+    '  2'+N+'*Model_Space'+N+' 70'+N+'0'+N+
+    ' 10'+N+'0.0'+N+' 20'+N+'0.0'+N+' 30'+N+'0.0'+N+
+    '  3'+N+'*Model_Space'+N+'  1'+N+N+
+    '  0'+N+'ENDBLK'+N+'  5'+N+'45'+N+
+    '100'+N+'AcDbEntity'+N+'100'+N+'AcDbBlockEnd'+N+
+    '  0'+N+'ENDSEC'+N;
+
+  let ent='  0'+N+'SECTION'+N+'  2'+N+'ENTITIES'+N;
+  ent+=ln(23, 0,0, 0,R_mm-r_mm);
+  ent+=arc(24, r_mm,R_mm-r_mm, r_mm, 90,181);
+  ent+=ln(25, r_mm,R_mm, LOC_mm,R_mm);
+  if(hasTaper){
+    ent+=ln(26, LOC_mm,R_mm, tapX_mm,SR_mm);
+    ent+=ln(27, tapX_mm,SR_mm, OAL_mm,SR_mm);
+  } else {
+    ent+=ln(26, LOC_mm,R_mm, OAL_mm,SR_mm);
+  }
+  ent+='  0'+N+'ENDSEC'+N;
+
+  const obj=
+    '  0'+N+'SECTION'+N+'  2'+N+'OBJECTS'+N+
+    '  0'+N+'DICTIONARY'+N+'  5'+N+'90'+N+
+    '100'+N+'AcDbDictionary'+N+
+    '  0'+N+'ENDSEC'+N+
+    '  0'+N+'EOF'+N;
+
+  return hdr+tbl+blk+ent+obj;
+}
+
+function exportDXF(){
+  const p=getParams();if(validate(p).length>0)return;
+  const dxfContent=generateDXF(p);
+  const blob=new Blob([dxfContent],{type:'application/dxf'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;
+  a.download='CR_EndMill_D'+p.D+'_CR'+p.r+'_LOC'+p.LOC+'_SD'+p.SD+'_OAL'+p.OAL+'.dxf';
+  document.body.appendChild(a);a.click();document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function resetDefaults(){
+  Object.entries({inpD:'0.5',inpR:'0.05',inpLOC:'1.25',inpSD:'0.5',inpOAL:'3.0'}).forEach(([id,v])=>$(id).value=v);
+  updateAll();
+}
+
+function updateAll(){const p=getParams(),errs=validate(p);updateUI(p,errs);if(errs.length===0)drawProfile(p);}
+['inpD','inpR','inpLOC','inpSD','inpOAL'].forEach(id=>$(id).addEventListener('input',updateAll));
+updateAll();
+</script>
+
+
+</body>
+</html>

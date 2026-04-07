@@ -1,0 +1,1862 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="X-Frame-Options" content="ALLOWALL">
+<title>Tool Profile Builder</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:       #0d0f14;
+  --panel:    #13161e;
+  --border:   #222636;
+  --accent:   #e8860a;
+  --accent2:  #f5a623;
+  --cut:      #00c8ff;
+  --shank:    #4a9eff;
+  --dim:      #e8860a;
+  --err:      #e03030;
+  --ok:       #2db87a;
+  --text:     #d8dce8;
+  --muted:    #5a6077;
+  --mono:     'Share Tech Mono', monospace;
+  --sans:     'Barlow Condensed', sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);height:100vh;display:flex;flex-direction:column;overflow:hidden;}
+
+/* ── Header ── */
+header{display:flex;align-items:center;gap:12px;padding:10px 20px;background:var(--panel);border-bottom:1px solid var(--border);flex-shrink:0;}
+.hdr-icon{width:30px;height:30px;background:var(--accent);clip-path:polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:9px;color:#000;font-weight:bold;flex-shrink:0;}
+.hdr-title{font-size:17px;font-weight:700;letter-spacing:2px;}
+.hdr-sub{font-size:10px;color:var(--muted);letter-spacing:3px;margin-top:1px;}
+.hdr-spacer{flex:1;}
+.hdr-class-badge{font-family:var(--mono);font-size:10px;padding:3px 10px;border:1px solid var(--border);color:var(--muted);border-radius:2px;letter-spacing:1px;display:none;}
+.hdr-class-badge.visible{display:block;}
+.status-pill{font-family:var(--mono);font-size:11px;padding:4px 10px;border-radius:2px;letter-spacing:1px;}
+.status-pill.ok{background:rgba(45,184,122,.15);color:var(--ok);border:1px solid rgba(45,184,122,.3);}
+.status-pill.err{background:rgba(224,48,48,.15);color:var(--err);border:1px solid rgba(224,48,48,.3);}
+.status-pill.idle{background:rgba(90,96,119,.1);color:var(--muted);border:1px solid var(--border);}
+.back-btn{background:transparent;border:1px solid var(--border);color:var(--muted);padding:5px 12px;border-radius:2px;font-family:var(--sans);font-size:12px;font-weight:600;letter-spacing:1px;cursor:pointer;display:none;}
+.back-btn:hover{border-color:var(--text);color:var(--text);}
+.back-btn.visible{display:block;}
+
+/* ── Screens ── */
+.screen{display:none;flex:1;overflow:hidden;}
+.screen.active{display:flex;}
+
+/* ── Loading screen ── */
+#screen-loading{align-items:center;justify-content:center;flex-direction:column;gap:16px;}
+.spinner{width:36px;height:36px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.loading-msg{font-family:var(--mono);font-size:13px;color:var(--muted);}
+
+/* ── Class picker screen ── */
+#screen-picker{flex-direction:column;overflow-y:auto;}
+.picker-header{padding:28px 40px 16px;border-bottom:1px solid var(--border);}
+.picker-header h2{font-size:22px;font-weight:700;letter-spacing:2px;margin-bottom:4px;}
+.picker-header p{font-size:13px;color:var(--muted);}
+.picker-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;padding:24px 40px 40px;}
+.class-card{background:var(--panel);border:1px solid var(--border);border-radius:4px;padding:20px;cursor:pointer;transition:all .2s;display:flex;flex-direction:column;gap:10px;position:relative;}
+.class-card:hover{border-color:var(--accent);background:#16192200;}
+.class-card.ready:hover{box-shadow:0 0 20px rgba(232,134,10,.08);}
+.class-card.coming-soon{opacity:.5;cursor:default;}
+.class-card.coming-soon:hover{border-color:var(--border);}
+.card-icon{width:100%;height:80px;display:flex;align-items:center;justify-content:center;}
+.card-icon svg{opacity:.85;}
+.card-name{font-size:14px;font-weight:600;letter-spacing:.5px;color:var(--text);}
+.card-code{font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:2px;}
+.card-badge{position:absolute;top:10px;right:10px;font-family:var(--mono);font-size:9px;padding:2px 6px;border-radius:2px;letter-spacing:1px;}
+.card-badge.ready{background:rgba(45,184,122,.15);color:var(--ok);border:1px solid rgba(45,184,122,.25);}
+.card-badge.soon{background:rgba(90,96,119,.15);color:var(--muted);border:1px solid var(--border);}
+
+/* ── Builder screen ── */
+#screen-builder{flex-direction:column;}
+.panel-left{width:100%;background:var(--panel);border-top:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto;max-height:42vh;flex-shrink:0;}
+.section-head{font-size:9px;letter-spacing:2px;color:var(--muted);padding:8px 12px 4px;text-transform:uppercase;border-top:none;white-space:nowrap;}
+.section-head:first-child{border-top:none;}
+.param-row{padding:2px 12px;display:flex;align-items:center;gap:6px;}
+.param-row label{flex:1;font-size:13px;font-weight:500;color:var(--text);}
+.param-input{width:80px;background:#0a0c10;border:1px solid var(--border);color:var(--accent2);font-family:var(--mono);font-size:13px;padding:4px 7px;text-align:right;border-radius:2px;outline:none;transition:border-color .2s;flex-shrink:0;-moz-appearance:textfield;}
+.param-input::-webkit-inner-spin-button,.param-input::-webkit-outer-spin-button{-webkit-appearance:none;}
+.param-input:focus{border-color:var(--accent);}
+.param-input.invalid{border-color:var(--err);color:var(--err);}
+.param-unit{width:18px;text-align:right;font-family:var(--mono);font-size:10px;color:var(--muted);}
+.param-hint{padding:0 16px 4px;font-family:var(--mono);font-size:10px;color:var(--muted);}
+.param-hint.err{color:var(--err);}
+.derived-grid{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--border);margin:6px 12px;border:1px solid var(--border);}
+.panel-scroll{display:flex;flex-direction:row;overflow-x:auto;overflow-y:hidden;flex:1;min-height:0;gap:0;}
+.panel-scroll::-webkit-scrollbar{height:4px;}
+.panel-scroll::-webkit-scrollbar-track{background:var(--bg);}
+.panel-scroll::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+.input-group{flex-shrink:0;border-right:1px solid var(--border);min-width:200px;}
+.input-group:last-child{border-right:none;}
+.mat-ops-group{flex-shrink:0;border-right:1px solid var(--border);min-width:180px;max-height:100%;overflow-y:auto;}
+.derived-cell{background:#0a0c10;padding:8px 10px;}
+.derived-cell .d-lbl{font-size:9px;letter-spacing:2px;color:var(--muted);text-transform:uppercase;}
+.derived-cell .d-val{font-family:var(--mono);font-size:12px;color:var(--cut);margin-top:2px;}
+.actions-wrap{padding:8px 16px;display:flex;flex-direction:row;gap:8px;align-items:center;flex-shrink:0;border-top:1px solid var(--border);background:var(--panel);}
+.save-status{padding:5px 10px;font-family:var(--mono);font-size:10px;border-radius:2px;text-align:center;display:none;}
+.btn{padding:9px 0;border:none;border-radius:2px;font-family:var(--sans);font-size:13px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;cursor:pointer;transition:all .2s;width:100%;}
+.btn-save{background:var(--ok);color:#050d1a;}
+.btn-save:hover{background:#38e090;}
+.btn-save:disabled{background:#1a3a2a;color:#3a6a5a;cursor:not-allowed;}
+.btn-export{background:var(--accent);color:#050d1a;}
+.btn-export:hover:not(:disabled){background:var(--accent2);}
+.btn-export:disabled{background:#2a2200;color:#5a4a2a;cursor:not-allowed;}
+.btn-reset{background:transparent;border:1px solid var(--border);color:var(--muted);}
+.btn-reset:hover{border-color:var(--text);color:var(--text);}
+.btn-regen{background:transparent;border:1px solid var(--muted);color:var(--muted);}
+.btn-regen:hover{border-color:var(--cut);color:var(--cut);}
+.btn-regen:disabled{opacity:.4;cursor:not-allowed;}
+.btn-regen-routing{background:transparent;border:1px solid var(--muted);color:var(--muted);}
+.btn-regen-routing:hover{border-color:#f5a623;color:#f5a623;}
+.btn-regen-routing:disabled{opacity:.4;cursor:not-allowed;}
+.btn-pdf-mfg{background:transparent;border:1px solid #4a6a9a;color:#7aaad0;}
+.btn-pdf-mfg:hover:not(:disabled){border-color:#7aaad0;color:#aaccee;}
+.btn-pdf-mfg:disabled{opacity:.35;cursor:not-allowed;}
+.btn-pdf-cust{background:transparent;border:1px solid #4a6a9a;color:#7aaad0;}
+.btn-pdf-cust:hover:not(:disabled){border-color:#7aaad0;color:#aaccee;}
+.btn-pdf-cust:disabled{opacity:.35;cursor:not-allowed;}
+.routing-warning{display:none;padding:5px 14px;font-family:var(--mono);font-size:10px;border-radius:2px;background:rgba(232,134,10,.12);color:#e8860a;border:1px solid rgba(232,134,10,.35);white-space:nowrap;}
+.app-checkbox{display:flex;align-items:center;gap:6px;padding:2px 4px;border-radius:2px;cursor:pointer;transition:background .15s;}
+.app-checkbox:hover{background:rgba(255,255,255,.04);}
+.app-checkbox input{width:13px;height:13px;accent-color:var(--accent);cursor:pointer;flex-shrink:0;}
+.app-checkbox span{font-family:var(--mono);font-size:11px;color:var(--text);}
+.app-checkbox input:checked + span{color:var(--accent2);}
+.panel-right{flex:1;display:flex;flex-direction:column;background:var(--bg);overflow:hidden;min-height:0;}
+.preview-bar{display:flex;align-items:center;gap:12px;padding:5px 16px;background:var(--panel);border-bottom:1px solid var(--border);flex-shrink:0;}
+.preview-lbl{font-size:10px;letter-spacing:3px;color:var(--muted);text-transform:uppercase;}
+.preview-bar-spacer{flex:1;}
+.coming-soon-pane{flex:1;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;}
+.coming-soon-pane h3{font-size:20px;font-weight:700;letter-spacing:2px;color:var(--muted);}
+.coming-soon-pane p{font-size:13px;color:var(--muted);opacity:.6;}
+#builder-svg{width:100%;height:100%;display:block;flex:1;}
+
+/* scrollbar */
+::-webkit-scrollbar{width:4px;}
+::-webkit-scrollbar-track{background:var(--bg);}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="hdr-icon" id="hdrIcon">TPB</div>
+  <div>
+    <div class="hdr-title">TOOL PROFILE BUILDER</div>
+    <div class="hdr-sub" id="hdrSub">SELECT A TOOL CLASS TO BEGIN</div>
+  </div>
+  <div class="hdr-spacer"></div>
+  <button class="back-btn" id="backBtn" onclick="goBack()">← Back</button>
+  <div class="hdr-class-badge" id="classBadge"></div>
+  <div class="status-pill idle" id="statusPill">● READY</div>
+</header>
+
+<!-- LOADING -->
+<div class="screen active" id="screen-loading">
+  <div class="spinner"></div>
+  <div class="loading-msg" id="loadingMsg">Initialising…</div>
+</div>
+
+<!-- CLASS PICKER -->
+<div class="screen" id="screen-picker">
+  <div class="picker-header">
+    <h2>SELECT TOOL CLASS</h2>
+    <p>Choose the type of tool to configure. A new record will be created and the appropriate builder will load.</p>
+  </div>
+  <div class="picker-grid" id="pickerGrid"></div>
+</div>
+
+<!-- BUILDER -->
+<div class="screen" id="screen-builder">
+  <main class="panel-right">
+    <div class="preview-bar">
+      <span class="preview-lbl">Profile Preview</span>
+      <span style="font-size:11px;color:var(--muted);font-family:var(--mono)" id="previewDesc"></span>
+      <div class="preview-bar-spacer"></div>
+    </div>
+    <div id="comingSoonPane" class="coming-soon-pane" style="display:none;">
+      <h3>BUILDER COMING SOON</h3>
+      <p id="comingSoonClass"></p>
+    </div>
+    <svg id="builder-svg" xmlns="http://www.w3.org/2000/svg" style="display:none;flex:1;">
+      <defs>
+        <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+          <path d="M20 0L0 0 0 20" fill="none" stroke="#1a1e2a" stroke-width="0.5"/>
+        </pattern>
+      </defs>
+      <rect width="100%" height="100%" fill="url(#grid)"/>
+      <g id="svgContent"></g>
+    </svg>
+  </main>
+  <aside class="panel-left" id="panelLeft">
+    <!-- populated by module -->
+  </aside>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// SUPABASE CONFIG
+// ═══════════════════════════════════════════════════════════════
+const SUPA_URL  = 'https://wunggeketoyzojkaluyj.supabase.co';
+const SUPA_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind1bmdnZWtldG95em9qa2FsdXlqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA2ODAyNjcsImV4cCI6MjA4NjI1NjI2N30.7-3zwUVHY_KZwDNMEQ1LvdmRnsC-t8TXbJT3gubwwH8';
+const HEADERS   = { 'apikey': SUPA_ANON, 'Content-Type': 'application/json', 'Accept': 'application/json' };
+
+async function sbGet(path) {
+  const r = await fetch(SUPA_URL + path, { headers: HEADERS });
+  if (!r.ok) throw new Error('GET ' + path + ' → HTTP ' + r.status);
+  return r.json();
+}
+async function sbPost(path, body) {
+  const r = await fetch(SUPA_URL + path, { method:'POST', headers:{...HEADERS,'Prefer':'return=representation'}, body:JSON.stringify(body) });
+  if (!r.ok) { const t = await r.text(); throw new Error('POST ' + path + ' → ' + t); }
+  return r.json();
+}
+async function sbPatch(path, body) {
+  const r = await fetch(SUPA_URL + path, { method:'PATCH', headers:{...HEADERS,'Prefer':'return=minimal'}, body:JSON.stringify(body) });
+  if (!r.ok) throw new Error('PATCH ' + path + ' → HTTP ' + r.status);
+}
+async function sbDelete(path) {
+  const r = await fetch(SUPA_URL + path, { method:'DELETE', headers:{...HEADERS,'Prefer':'return=minimal'} });
+  if (!r.ok && r.status !== 404) throw new Error('DELETE ' + path + ' → HTTP ' + r.status);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// APP STATE
+// ═══════════════════════════════════════════════════════════════
+let state = {
+  recordId:     null,
+  toolClass:    null,   // { id, name, class_code, end_style }
+  module:       null,   // active builder module
+  dimRowIds:    {},     // { dimension_code: tcd_row_uuid }
+  preview:      false,
+  designLocked: false,              // when true, sync_item_from_config is suppressed on save
+  geometryIdAtLastRouting: null,    // geometry_id when routing was last generated; null = no item yet
+  tolDefaults: {},                  // { code: { plusDef, plusMax, minusDef, minusMin } } loaded from tool_class_dimensions
+  activeUnit: 'inch',               // 'inch' | 'metric' — tracks current unit input mode
+};
+
+// ═══════════════════════════════════════════════════════════════
+// SCREEN HELPERS
+// ═══════════════════════════════════════════════════════════════
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + id).classList.add('active');
+}
+function setLoading(msg) { showScreen('loading'); document.getElementById('loadingMsg').textContent = msg; }
+function setStatus(txt, type) {
+  const el = document.getElementById('statusPill');
+  el.textContent = '● ' + txt;
+  el.className = 'status-pill ' + type;
+}
+function setSaveStatus(msg, color, clearMs) {
+  const el = document.querySelector('.save-status');
+  if (!el) return;
+  el.style.display = 'block';
+  el.style.background = color + '22';
+  el.style.color = color;
+  el.style.border = '1px solid ' + color + '55';
+  el.textContent = msg;
+  if (clearMs) setTimeout(() => { el.style.display = 'none'; }, clearMs);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// INIT — entry point
+// ═══════════════════════════════════════════════════════════════
+async function initApp() {
+  const params = new URLSearchParams(window.location.search);
+  state.preview = params.get('preview') === 'true';
+  const recordId = params.get('record_id');
+
+  if (recordId) {
+    state.recordId = recordId;
+    setLoading('Loading tool configuration…');
+    try {
+      const rows = await sbGet(`/rest/v1/tool_configurations?id=eq.${recordId}&select=id,tool_class_id,tool_classes(id,name,class_code,end_style)`);
+      if (!rows.length) throw new Error('Record not found');
+      const rec = rows[0];
+      state.toolClass = rec.tool_classes;
+      await loadBuilder(state.toolClass, recordId);
+    } catch(e) {
+      setLoading('Error: ' + e.message);
+      setStatus('ERROR', 'err');
+    }
+  } else {
+    // No record — show class picker
+    setLoading('Loading tool classes…');
+    try {
+      const classes = await sbGet('/rest/v1/tool_classes?is_active=eq.true&order=sort_order&select=id,name,class_code,end_style,is_active,sort_order,image_url');
+      renderPicker(classes);
+      showScreen('picker');
+      setStatus('READY', 'idle');
+    } catch(e) {
+      setLoading('Error loading classes: ' + e.message);
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// CLASS PICKER
+// ═══════════════════════════════════════════════════════════════
+function renderPicker(classes) {
+  const grid = document.getElementById('pickerGrid');
+  grid.innerHTML = classes.map(tc => {
+    const hasBuilder = !!BUILDERS[tc.class_code];
+    const iconHtml = tc.image_url
+      ? `<img src="${tc.image_url}" alt="${tc.name}" style="width:100%;height:80px;object-fit:contain;border-radius:2px;opacity:.9;">`
+      : classIcon(tc.class_code);
+    return `
+    <div class="class-card ${hasBuilder ? 'ready' : 'coming-soon'}"
+         onclick="${hasBuilder ? `selectClass(${JSON.stringify(tc)})` : ''}">
+      <span class="card-badge ${hasBuilder ? 'ready' : 'soon'}">${hasBuilder ? 'READY' : 'SOON'}</span>
+      <div class="card-icon">${iconHtml}</div>
+      <div class="card-name">${tc.name}</div>
+      <div class="card-code">${tc.class_code}</div>
+    </div>`;
+  }).join('');
+}
+
+async function selectClass(tc) {
+  state.toolClass = tc;
+  setLoading('Creating new ' + tc.name + ' configuration…');
+  try {
+    const rows = await sbPost('/rest/v1/tool_configurations', { tool_class_id: tc.id, status: 'draft' });
+    state.recordId = rows[0].id;
+    // Update URL so page can be refreshed/bookmarked
+    history.replaceState({}, '', '?record_id=' + state.recordId);
+    await loadBuilder(tc, state.recordId);
+  } catch(e) {
+    setLoading('Failed to create record: ' + e.message);
+    setStatus('ERROR', 'err');
+  }
+}
+
+function goBack() {
+  state.recordId = null; state.toolClass = null; state.module = null; state.dimRowIds = {};
+  history.replaceState({}, '', window.location.pathname);
+  document.getElementById('hdrSub').textContent = 'SELECT A TOOL CLASS TO BEGIN';
+  document.getElementById('classBadge').classList.remove('visible');
+  document.getElementById('backBtn').classList.remove('visible');
+  setStatus('READY', 'idle');
+  showScreen('picker');
+}
+
+// ═══════════════════════════════════════════════════════════════
+// BUILDER LOADER
+// ═══════════════════════════════════════════════════════════════
+async function loadBuilder(tc, recordId) {
+  const module = BUILDERS[tc.class_code] || null;
+
+  // Update header
+  document.getElementById('hdrSub').textContent = tc.name.toUpperCase();
+  document.getElementById('hdrIcon').textContent = tc.class_code;
+  const badge = document.getElementById('classBadge');
+  badge.textContent = tc.class_code;
+  badge.classList.add('visible');
+  document.getElementById('backBtn').classList.toggle('visible', !state.preview);
+  if (state.preview) document.querySelector('header').style.display = 'none';
+
+  if (!module) {
+    // Coming soon
+    showScreen('builder');
+    document.getElementById('panelLeft').innerHTML = '';
+    document.getElementById('comingSoonPane').style.display = 'flex';
+    document.getElementById('comingSoonClass').textContent = tc.name;
+    document.getElementById('builder-svg').style.display = 'none';
+    setStatus('COMING SOON', 'idle');
+    return;
+  }
+
+  state.module = module;
+  document.getElementById('comingSoonPane').style.display = 'none';
+  document.getElementById('builder-svg').style.display = 'block';
+  document.getElementById('previewDesc').textContent = module.previewDesc || '';
+
+  // Render left panel
+  renderPanel(tc, module);
+
+  // Load dimension values from Supabase
+  try {
+    const rows = await sbGet(`/rest/v1/tool_configuration_dimensions?tool_configuration_id=eq.${recordId}&select=id,value,bool_value,unit_system,unit_system_id,plus_tolerance,minus_tolerance,tool_dimensions(code,sort_order)`);
+    state.dimRowIds = {};
+    console.log('[Load] tcd rows from DB:', rows.length, rows.map(r => ({code: r.tool_dimensions?.code, id: r.id, value: r.value})));
+    state.tolDefaults = {};  // { code: { plusDef, plusMax, minusDef, minusMin } }
+    rows.forEach(row => {
+      const code = row.tool_dimensions?.code;
+      state.dimRowIds[code] = row.id;
+      if (!code) return;
+
+      // Extract tolerance defaults from tool_class_dimensions join
+      const tcdArray = row.tool_configurations?.tool_class_dimensions || [];
+      const tcdMatch = tcdArray.find(t => t.tool_dimension_id === row.id);
+      // Actually match via the parent config's class dims — use a simpler approach below
+      if (row.plus_tolerance != null || row.minus_tolerance != null) {
+        // Restore saved user tolerances
+        const pi = document.getElementById('tol_plus_' + code);
+        const mi = document.getElementById('tol_minus_' + code);
+        if (pi && row.plus_tolerance  != null) pi.value = row.plus_tolerance;
+        if (mi && row.minus_tolerance != null) mi.value = row.minus_tolerance;
+      }
+
+      if (row.bool_value != null) {
+        const el = document.getElementById('inp_' + code);
+        if (el && el.type === 'checkbox') el.checked = row.bool_value;
+      }
+      if (row.value != null) {
+        const el = document.getElementById('inp_' + code);
+        if (el && el.type !== 'checkbox') el.value = row.value;
+      }
+    });
+
+    // Detect unit from saved tcd rows and restore toggle state
+    const savedUnitCode = rows.find(r => r.unit_system)?.unit_system || 'inch';
+    if (savedUnitCode !== state.activeUnit) {
+      state.activeUnit = savedUnitCode;
+      const btnIn  = document.getElementById('unit_btn_inch');
+      const btnMm  = document.getElementById('unit_btn_metric');
+      const sym = state.module?.UNIT_SYSTEMS?.[state.activeUnit]?.symbol || 'in';
+      if (btnIn && btnMm) {
+        btnIn.style.background  = state.activeUnit === 'inch'   ? 'var(--accent)' : 'transparent';
+        btnIn.style.color       = state.activeUnit === 'inch'   ? '#000'          : 'var(--muted)';
+        btnMm.style.background  = state.activeUnit === 'metric' ? 'var(--accent)' : 'transparent';
+        btnMm.style.color       = state.activeUnit === 'metric' ? '#000'          : 'var(--muted)';
+      }
+      ['diameter','corner_radius','loc','shank_diameter','oal'].forEach(code => {
+        const ul = document.getElementById('unit_lbl_' + code);
+        if (ul) ul.textContent = sym;
+      });
+    }
+
+    // Load tolerance defaults/limits separately via tool_class_dimensions
+    try {
+      const classId = state.toolClass?.id;
+      if (classId) {
+        const tolRows = await sbGet(
+          `/rest/v1/tool_class_dimensions?tool_class_id=eq.${classId}&select=plus_tol_default,plus_tol_max,minus_tol_default,minus_tol_min,tool_dimension_id,tool_dimensions(code)`
+        );
+        tolRows.forEach(tr => {
+          const code = tr.tool_dimensions?.code;
+          if (!code) return;
+          state.tolDefaults[code] = {
+            plusDef:  tr.plus_tol_default,
+            plusMax:  tr.plus_tol_max,
+            minusDef: tr.minus_tol_default,
+            minusMin: tr.minus_tol_min
+          };
+          // Pre-fill with defaults if no saved value exists
+          const pi = document.getElementById('tol_plus_' + code);
+          const mi = document.getElementById('tol_minus_' + code);
+          if (pi && pi.value === '' && tr.plus_tol_default != null)  pi.value = tr.plus_tol_default.toFixed(4);
+          if (mi && mi.value === '' && tr.minus_tol_default != null) mi.value = tr.minus_tol_default.toFixed(4);
+        });
+      }
+    } catch(e) { console.warn('Could not load tolerance defaults:', e.message); }
+  } catch(e) {
+    console.warn('Could not load dimensions:', e.message);
+  }
+
+  // Load coatings, material groups, and operations
+  loadCoatings();
+  loadApplicationSelectors();
+
+  // Load saved coating + geometry from record
+  if (recordId) {
+    try {
+      const rec = await sbGet(`/rest/v1/tool_configurations?id=eq.${recordId}&select=coating_id,geometry_id,template_id,design_locked,geometry_id_at_last_routing,coatings(id,name,code),geometries(id,geometry_code,name)`);
+      if (rec.length) {
+        const r = rec[0];
+        if (r.coating_id) {
+          setTimeout(() => {
+            const sel = document.getElementById('sel_coating');
+            if (sel) sel.value = r.coating_id;
+          }, 300);
+        }
+        if (r.geometry_id) {
+          state._savedGeometryId = r.geometry_id;
+        }
+        state.designLocked = !!r.design_locked;
+        state.geometryIdAtLastRouting = r.geometry_id_at_last_routing || null;
+        updateLockIndicator();
+        updateRoutingWarning();
+      }
+    } catch(e) { /* non-fatal */ }
+    // Load saved material group + operation selections
+    try {
+      const [savedMgs, savedOps] = await Promise.all([
+        sbGet(`/rest/v1/tool_configuration_material_groups?tool_configuration_id=eq.${recordId}&select=material_group_id`),
+        sbGet(`/rest/v1/tool_configuration_operations?tool_configuration_id=eq.${recordId}&select=machining_operation_id`)
+      ]);
+      state._savedMaterialGroupIds = savedMgs.map(r => r.material_group_id);
+      state._savedOperationIds     = savedOps.map(r => r.machining_operation_id);
+    } catch(e) { /* non-fatal */ }
+  }
+
+  showScreen('builder');
+  updateBuilder();
+  setStatus('VALID', 'ok');
+}
+
+function renderPanel(tc, module) {
+  const hasSave = !!state.recordId;
+  const panelEl = document.getElementById('panelLeft');
+  panelEl.innerHTML = `
+    <div style="display:flex;flex-direction:column;height:100%;min-height:0;">
+      <div class="panel-scroll" id="panelScroll">
+        ${module.renderInputs()}
+        ${module.renderDerived ? `<div class="input-group"><div class="section-head">Derived</div><div class="derived-grid" id="derivedGrid" style="grid-template-columns:1fr 1fr;"></div></div>` : ''}
+      </div>
+      <div class="actions-wrap">
+        ${hasSave ? `<button class="btn btn-save" id="btnSave" onclick="saveRecord()" style="flex:0 0 auto;padding:8px 16px;width:auto;">▲ Save</button>` : ''}
+        ${hasSave ? `<button class="btn btn-regen" id="btnRegen" onclick="regenerateDescription()" title="Re-apply the auto-generated description template, clearing any manual edits" style="flex:0 0 auto;padding:8px 14px;width:auto;">↺ Regen Description</button>` : ''}
+        ${hasSave ? `<button class="btn btn-regen-routing" id="btnRegenRouting" onclick="regenerateRouting()" title="Rebuild item routing from template. Step instructions are preserved." style="flex:0 0 auto;padding:8px 14px;width:auto;display:none;">↺ Regen Routing</button>` : ''}
+        <button class="btn btn-export" id="btnExport" onclick="exportDXF()" disabled style="flex:0 0 auto;padding:8px 16px;width:auto;">▼ Export DXF</button>
+        <button class="btn btn-reset" onclick="resetModule()" style="flex:0 0 auto;padding:8px 14px;width:auto;">Reset</button>
+        <button class="btn btn-pdf-mfg" id="btnPDFMfg" onclick="generatePDF('manufacturing')" style="flex:0 0 auto;padding:8px 14px;width:auto;" title="Generate manufacturing / cutter grinding drawing">📐 Mfg Drawing</button>
+        <button class="btn btn-pdf-cust" id="btnPDFCustomer" onclick="generatePDF('customer')" style="flex:0 0 auto;padding:8px 14px;width:auto;" title="Generate customer approval drawing">📄 Customer Drawing</button>
+        <div class="routing-warning" id="routingWarning">⚠ Geometry changed since last routing generation</div>
+        <div class="save-status" id="saveStatus" style="flex:1;"></div>
+      </div>
+    </div>`;
+
+  // Wire input events
+  panelEl.querySelectorAll('.param-input').forEach(el => {
+    el.addEventListener('input', updateBuilder);
+  });
+
+  // Wire geometry + coating dropdowns to trigger redraw on change
+  setTimeout(() => {
+    const geomSel = document.getElementById('sel_geometry');
+    if (geomSel) geomSel.addEventListener('change', () => { updateBuilder(); updateRoutingWarning(); updateGeomDescription(); });
+    const coatSel = document.getElementById('sel_coating');
+    if (coatSel) coatSel.addEventListener('change', updateBuilder);
+    const fluteCnt = document.getElementById('inp_flute_count');
+    if (fluteCnt) fluteCnt.addEventListener('change', updateBuilder);
+    const weldon = document.getElementById('inp_weldon_flat');
+    if (weldon) weldon.addEventListener('change', updateBuilder);
+  }, 0);
+}
+
+function updateBuilder() {
+  if (!state.module) return;
+  const p = state.module.getParams();
+  const errs = state.module.validate(p);
+  const valid = errs.length === 0;
+  // Refresh geometry suggestions whenever diameter or LOC changes
+  if (document.getElementById('sel_geometry')) scheduleGeometryRefresh();
+
+  // Update error states
+  state.module.dims.forEach(code => {
+    const inp = document.getElementById('inp_' + code);
+    const hint = document.getElementById('hint_' + code);
+    if (!inp) return;
+    const e = errs.find(e => e.code === code);
+    inp.classList.toggle('invalid', !!e);
+    if (hint) { hint.textContent = e ? '▲ ' + e.msg : (state.module.hints?.[code]?.(p) || ''); hint.className = 'param-hint' + (e ? ' err' : ''); }
+  });
+
+  // Derived values
+  if (state.module.renderDerived) {
+    const grid = document.getElementById('derivedGrid');
+    if (grid) grid.innerHTML = state.module.renderDerived(p);
+  }
+
+  // Buttons
+  const exportBtn = document.getElementById('btnExport');
+  if (exportBtn) exportBtn.disabled = !valid;
+
+  // SVG
+  if (valid) {
+    setStatus('VALID', 'ok');
+    const svg = document.getElementById('builder-svg');
+    const content = document.getElementById('svgContent');
+    content.innerHTML = '';
+    state.module.drawProfile(p, svg, content);
+  } else {
+    setStatus('INVALID', 'err');
+  }
+}
+
+async function saveRecord() {
+  if (!state.recordId || !state.module) return;
+  const p = state.module.getParams();
+  const errs = state.module.validate(p);
+  if (errs.length > 0) {
+    setSaveStatus('Fix errors first: ' + errs.map(e => e.msg).join(', '), '#e03030', 5000);
+    return;
+  }
+  const btn = document.getElementById('btnSave');
+  if (btn) btn.disabled = true;
+  setSaveStatus('Saving…', '#7a9ab0');
+  console.log('[Save] recordId:', state.recordId);
+  console.log('[Save] dimRowIds:', state.dimRowIds);
+  console.log('[Save] params:', p);
+  try {
+    // Save dimension rows (numeric dimensions)
+    const numericCodes = state.module.dims || [];
+    const dimPatches = Object.entries(state.dimRowIds).map(([code, rowId]) => {
+      if (!numericCodes.includes(code)) return Promise.resolve();
+      const val = p[code];
+      if (val == null) return Promise.resolve();
+      // Include tolerances in the same PATCH
+      // Store value in the currently active unit, include unit_system_id for trigger
+      const activeUnitSys = state.module?.UNIT_SYSTEMS?.[state.activeUnit];
+      const body = {
+        value: val,
+        unit_system_id: activeUnitSys?.id || null,
+        unit_system:    state.activeUnit === 'metric' ? 'metric' : 'inch'
+      };
+      if (p.tolerances?.[code]) {
+        if (p.tolerances[code].plus  != null) body.plus_tolerance  = p.tolerances[code].plus;
+        if (p.tolerances[code].minus != null) body.minus_tolerance = p.tolerances[code].minus;
+      }
+      return sbPatch(`/rest/v1/tool_configuration_dimensions?id=eq.${rowId}`, body)
+        .catch(e => { console.error('[Save] dim patch failed for', code, ':', e.message); throw e; });
+    });
+
+    // Save boolean dimension rows (weldon_flat, coolant_through etc.)
+    // Only patch bool_value when the param is actually a boolean — not for integer dims like flute_count
+    const boolPatches = Object.entries(state.dimRowIds).map(([code, rowId]) => {
+      if (numericCodes.includes(code)) return Promise.resolve();
+      if (p[code] == null) return Promise.resolve();
+      if (typeof p[code] !== 'boolean') return Promise.resolve(); // integers handled separately
+      return sbPatch(`/rest/v1/tool_configuration_dimensions?id=eq.${rowId}`, { bool_value: p[code] });
+    });
+
+    // Save flute_count as integer dimension
+    if (state.dimRowIds['flute_count'] && p.flute_count != null) {
+      dimPatches.push(sbPatch(`/rest/v1/tool_configuration_dimensions?id=eq.${state.dimRowIds['flute_count']}`, { value: p.flute_count }));
+    }
+
+    // Save top-level fields: coating_id, geometry_id, template_id to tool_configurations
+    const configUpdate = {};
+    if (p.coating_id)  configUpdate.coating_id  = p.coating_id;
+    else               configUpdate.coating_id  = null;
+    if (p.geometry_id) configUpdate.geometry_id = p.geometry_id;
+    // design_locked is NOT saved via the builder — only toggled in Noloco directly
+    if (p.template_code) {
+      // Resolve template_id from template_code
+      try {
+        const tmpl = await sbGet(`/rest/v1/tool_templates?template_code=eq.${p.template_code}&select=id`);
+        if (tmpl.length) configUpdate.template_id = tmpl[0].id;
+      } catch(e) { /* non-fatal */ }
+    }
+    const configPatch = Object.keys(configUpdate).length > 0
+      ? sbPatch(`/rest/v1/tool_configurations?id=eq.${state.recordId}`, configUpdate)
+      : Promise.resolve();
+
+    // Save material group selections (delete then insert)
+    const mgDelete = sbDelete(`/rest/v1/tool_configuration_material_groups?tool_configuration_id=eq.${state.recordId}`);
+    const opDelete = sbDelete(`/rest/v1/tool_configuration_operations?tool_configuration_id=eq.${state.recordId}`);
+    await Promise.all([mgDelete, opDelete]);
+
+    const mgInserts = (p.material_group_ids || []).map(mgId =>
+      sbPost('/rest/v1/tool_configuration_material_groups', { tool_configuration_id: state.recordId, material_group_id: mgId })
+        .catch(() => {}) // ignore duplicate conflicts
+    );
+    const opInserts = (p.operation_ids || []).map(opId =>
+      sbPost('/rest/v1/tool_configuration_operations', { tool_configuration_id: state.recordId, machining_operation_id: opId })
+        .catch(() => {})
+    );
+
+    await Promise.all([...dimPatches, ...boolPatches, configPatch, ...mgInserts, ...opInserts]);
+    setSaveStatus('Saved ✓', '#2db87a', 3000);
+    console.log('[Save] Complete - all patches succeeded');
+  } catch(e) {
+    setSaveStatus('Save failed: ' + e.message, '#e03030', 5000);
+    console.error('[Save] Failed:', e);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function exportDXF() {
+  if (!state.module) return;
+  const p = state.module.getParams();
+  if (state.module.validate(p).length > 0) return;
+  const content = state.module.generateDXF(p);
+  const blob = new Blob([content], { type: 'application/dxf' });
+  const url = URL.createObjectURL(blob);
+  const fname = (state.toolClass?.class_code || 'TOOL') + '_' +
+    state.module.dims.map(c => c.replace('_','') + p[c]).join('_') + '.dxf';
+  const a = Object.assign(document.createElement('a'), { href: url, download: fname });
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function resetModule() {
+  if (!state.module) return;
+  state.module.dims.forEach(code => {
+    const el = document.getElementById('inp_' + code);
+    if (el && state.module.defaults?.[code] != null) el.value = state.module.defaults[code];
+  });
+  updateBuilder();
+}
+
+
+// ═══════════════════════════════════════════════════════════════
+// BUILDER MODULES
+// Each module exposes:
+//   dims[]         — dimension codes in order
+//   defaults{}     — default values keyed by code
+//   renderInputs() — returns HTML string for left panel inputs
+//   renderDerived(p) — returns HTML for derived values grid cells
+//   hints{}        — { code: fn(p) => string }
+//   getParams()    — reads inputs, returns { code: value }
+//   validate(p)    — returns [ { code, msg } ]
+//   drawProfile(p, svgEl, contentEl) — renders SVG
+//   generateDXF(p) — returns DXF string
+// ═══════════════════════════════════════════════════════════════
+const BUILDERS = {};
+
+// ─── EM-CR: Corner Radius End Mill ────────────────────────────
+BUILDERS['EM-CR'] = (() => {
+  const DIMS = ['diameter','corner_radius','loc','shank_diameter','oal'];
+  const DEFS = { diameter:0.5, corner_radius:0.05, loc:1.25, shank_diameter:0.5, oal:3.0 };
+  const UNIT_SYSTEMS = {
+    inch:   { id: '0b369cbf-c87c-4f8f-8966-2fcfa20c21f2', symbol: 'in',  factor: 1,      step: 0.001,  tolStep: 0.0001, decimals: 4 },
+    metric: { id: 'c0b9b223-f964-475c-a646-486a708ce85b', symbol: 'mm', factor: 25.4,   step: 0.01,   tolStep: 0.001,  decimals: 3 }
+  };
+  const TAN30 = Math.tan(30 * Math.PI / 180);
+  const f4 = n => (n||0).toFixed(4);
+
+  function taperRun(p) {
+    if (p.shank_diameter <= p.diameter) return 0;
+    return ((p.shank_diameter - p.diameter) / 2) / TAN30;
+  }
+
+  return {
+    dims: DIMS,
+    defaults: DEFS,
+    UNIT_SYSTEMS,
+    previewDesc: '— Radial Half-Section from Centreline',
+
+    renderInputs() {
+      const dimRows = [
+        ['diameter',      'Cutting Dia.',   DEFS.diameter],
+        ['corner_radius', 'Corner Radius',  DEFS.corner_radius],
+        ['loc',           'LOC',            DEFS.loc],
+        ['shank_diameter','Shank Dia.',     DEFS.shank_diameter],
+        ['oal',           'OAL',            DEFS.oal],
+      ];
+
+      const dimHtml = `<div class="input-group" style="min-width:280px;">
+        <div class="section-head" style="display:flex;align-items:center;justify-content:space-between;padding-right:12px;">
+          <span>Dimensions</span>
+          <div style="display:flex;border:1px solid var(--border);border-radius:2px;overflow:hidden;">
+            <button id="unit_btn_inch" onclick="switchUnit('inch')"
+              style="padding:2px 8px;background:var(--accent);border:none;color:#000;font-family:var(--mono);font-size:9px;cursor:pointer;">in</button>
+            <button id="unit_btn_metric" onclick="switchUnit('metric')"
+              style="padding:2px 8px;background:transparent;border:none;color:var(--muted);font-family:var(--mono);font-size:9px;cursor:pointer;">mm</button>
+          </div>
+        </div>
+        ${dimRows.map(([code, label, def]) => `
+          <div class="param-row">
+            <label style="min-width:80px;">${label}</label>
+            <input type="number" class="param-input" id="inp_${code}" value="${def}" step="0.001" min="0.001">
+            <span class="param-unit" id="unit_lbl_${code}">in</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:4px;padding:1px 12px 3px 12px;">
+            <span style="font-family:var(--mono);font-size:9px;color:var(--muted);width:80px;text-align:right;flex-shrink:0;">tol</span>
+            <span style="font-family:var(--mono);font-size:10px;color:#2db87a;width:10px;text-align:center;">+</span>
+            <input type="number" class="tol-input" id="tol_plus_${code}" step="0.0001" placeholder="0.0000"
+              style="width:62px;background:#070b10;border:1px solid #1a2a3a;color:#2db87a;font-family:var(--mono);font-size:11px;padding:2px 5px;text-align:right;border-radius:2px;outline:none;"
+              oninput="validateTolerance('${code}')">
+            <span style="font-family:var(--mono);font-size:10px;color:var(--err);width:10px;text-align:center;">−</span>
+            <input type="number" class="tol-input" id="tol_minus_${code}" step="0.0001" placeholder="0.0000"
+              style="width:62px;background:#070b10;border:1px solid #1a2a3a;color:var(--err);font-family:var(--mono);font-size:11px;padding:2px 5px;text-align:right;border-radius:2px;outline:none;"
+              oninput="validateTolerance('${code}')">
+            <span style="font-family:var(--mono);font-size:9px;color:transparent;width:14px;" id="tol_err_${code}">!</span>
+          </div>
+          <div class="param-hint" id="hint_${code}"></div>`).join('')}
+      </div>`;
+
+      const specHtml = `<div class="input-group" style="min-width:170px;">
+        <div class="section-head">Specification</div>
+        <div class="param-row">
+          <label>Flute Count</label>
+          <input type="number" class="param-input" id="inp_flute_count" value="4" step="1" min="1" max="16" style="width:52px;">
+        </div>
+        <div class="param-hint" id="hint_flute_count"></div>
+        <div class="param-row" style="padding-top:6px;">
+          <label>Weldon Flat</label>
+          <label style="display:flex;align-items:center;gap:5px;cursor:pointer;flex-shrink:0;">
+            <input type="checkbox" id="inp_weldon_flat" style="width:14px;height:14px;accent-color:var(--accent);">
+            <span style="font-family:var(--mono);font-size:10px;color:var(--muted);">Yes</span>
+          </label>
+        </div>
+        <div class="section-head" style="margin-top:6px;">Coating</div>
+        <div style="padding:2px 12px 6px;">
+          <select id="sel_coating" style="width:100%;background:#0a0c10;border:1px solid var(--border);color:var(--text);font-family:var(--mono);font-size:11px;padding:5px 6px;border-radius:2px;outline:none;">
+            <option value="">— Uncoated —</option>
+          </select>
+        </div>
+      </div>`;
+
+      const appHtml = `<div class="mat-ops-group">
+        <div class="section-head">Material Groups</div>
+        <div style="padding:2px 12px 6px;font-family:var(--mono);font-size:9px;color:#3a5070;line-height:1.4;">filters geometry</div>
+        <div id="mat-group-list" style="padding:0 12px 8px;display:flex;flex-direction:column;gap:2px;"></div>
+      </div>
+      <div class="mat-ops-group">
+        <div class="section-head">Operations</div>
+        <div style="padding:2px 12px 6px;font-family:var(--mono);font-size:9px;color:#3a5070;line-height:1.4;">ranks geometry</div>
+        <div id="op-list" style="padding:0 12px 8px;display:flex;flex-direction:column;gap:2px;"></div>
+      </div>`;
+
+      const geomHtml = `<div class="input-group" style="min-width:260px;flex:1;">
+        <div class="section-head">Geometry</div>
+        <div style="padding:4px 12px 4px;font-family:var(--mono);font-size:10px;color:var(--muted);" id="geomHint">Enter dimensions to filter</div>
+        <div style="padding:2px 12px 6px;">
+          <select id="sel_geometry" style="width:100%;background:#0a0c10;border:1px solid var(--border);color:var(--text);font-family:var(--mono);font-size:11px;padding:5px 6px;border-radius:2px;outline:none;"
+            onchange="updateGeomDescription()">
+            <option value="">— Select geometry —</option>
+          </select>
+        </div>
+        <div id="geomDescription" style="display:none;margin:0 12px 8px;padding:8px 10px;background:rgba(0,200,255,0.04);border:1px solid rgba(0,200,255,0.12);border-radius:2px;font-size:11px;color:#7ecfaa;line-height:1.5;font-family:var(--sans);"></div>
+      </div>`;
+
+      return dimHtml + specHtml + appHtml + geomHtml;
+    },
+
+    hints: {
+      diameter:      p => `Radius = ${f4(p.diameter/2)} in`,
+      corner_radius: p => `End face ht = ${f4(Math.max(0, p.diameter/2 - p.corner_radius))} in`,
+      shank_diameter:p => p.shank_diameter > p.diameter ? `30° taper → ${f4(taperRun(p))} in axial` : 'SD = D — no taper',
+      oal:           p => taperRun(p) > 0 ? `Must be > LOC + taper (${f4(p.loc + taperRun(p))})` : 'Must be > LOC',
+    },
+
+    renderDerived(p) {
+      const tr = taperRun(p);
+      const hasTaper = p.shank_diameter > p.diameter;
+      const isValid = this.validate(p).length === 0;
+      const cells = [
+        ['Cut Radius',   f4(p.diameter/2) + ' in'],
+        ['End Face Ht',  f4(Math.max(0, p.diameter/2 - p.corner_radius)) + ' in'],
+        ['Taper Angle',  hasTaper ? '30°' : 'N/A'],
+        ['Taper Length', hasTaper ? f4(tr) + ' in' : 'N/A'],
+        ['Shank Length', isValid ? f4(Math.max(0, p.oal - p.loc - tr)) + ' in' : '—'],
+        ['LOC adj',      f4(Math.max(0, p.loc - p.corner_radius)) + ' in'],
+      ];
+      return cells.map(([l,v]) => `<div class="derived-cell"><div class="d-lbl">${l}</div><div class="d-val">${v}</div></div>`).join('');
+    },
+
+    getParams() {
+      const get = id => parseFloat(document.getElementById('inp_' + id)?.value) || 0;
+      const flute_count = parseInt(document.getElementById('inp_flute_count')?.value) || 4;
+      const weldon_flat = document.getElementById('inp_weldon_flat')?.checked || false;
+      const coating_id = document.getElementById('sel_coating')?.value || null;
+      const geometry_id = document.getElementById('sel_geometry')?.value || null;
+      const geomSel = document.getElementById('sel_geometry');
+      const template_code = geomSel?.selectedOptions[0]?.dataset?.template || null;
+      const helix_angle   = parseFloat(geomSel?.selectedOptions[0]?.dataset?.helixAngle) || null;
+      // Material groups and operations
+      const material_group_ids = [...document.querySelectorAll('#mat-group-list input:checked')].map(el => el.value);
+      const operation_ids = [...document.querySelectorAll('#op-list input:checked')].map(el => el.value);
+      // Read tolerance inputs
+      const getTol = id => { const el = document.getElementById(id); return el && el.value !== '' ? parseFloat(el.value) : null; };
+      const tolerances = {};
+      ['diameter','corner_radius','loc','shank_diameter','oal'].forEach(code => {
+        tolerances[code] = {
+          plus:  getTol('tol_plus_'  + code),
+          minus: getTol('tol_minus_' + code)
+        };
+      });
+      return { diameter: get('diameter'), corner_radius: get('corner_radius'), loc: get('loc'), shank_diameter: get('shank_diameter'), oal: get('oal'), flute_count, weldon_flat, coating_id, geometry_id, template_code, helix_angle, material_group_ids, operation_ids, tolerances };
+    },
+
+    validate(p) {
+      const e = [];
+      if (!p.diameter || p.diameter <= 0)       e.push({code:'diameter',      msg:'Must be > 0'});
+      if (!p.corner_radius || p.corner_radius <= 0) e.push({code:'corner_radius', msg:'Must be > 0'});
+      if (!p.loc || p.loc <= 0)                 e.push({code:'loc',           msg:'Must be > 0'});
+      if (!p.shank_diameter || p.shank_diameter <= 0) e.push({code:'shank_diameter', msg:'Must be > 0'});
+      if (!p.oal || p.oal <= 0)                 e.push({code:'oal',           msg:'Must be > 0'});
+      if (p.diameter > 0 && p.corner_radius >= p.diameter/2) e.push({code:'corner_radius', msg:`Must be < D/2 (${f4(p.diameter/2)})`});
+      if (p.corner_radius > 0 && p.loc > 0 && p.corner_radius >= p.loc) e.push({code:'corner_radius', msg:'Must be < LOC'});
+      if (p.loc > 0 && p.oal > 0 && p.loc >= p.oal) e.push({code:'loc', msg:'Must be < OAL'});
+      if (p.shank_diameter > 0 && p.diameter > 0 && p.shank_diameter < p.diameter) e.push({code:'shank_diameter', msg:'Must be ≥ cutting diameter'});
+      const tr = taperRun(p);
+      if (tr > 0 && p.loc > 0 && p.oal > 0 && (p.loc + tr) >= p.oal) e.push({code:'oal', msg:`Too short for taper (min ${f4(p.loc+tr+0.001)})`});
+      return e;
+    },
+
+    drawProfile(p, svgEl, g) {
+      const D = p.diameter, r = p.corner_radius, LOC = p.loc, SD = p.shank_diameter, OAL = p.oal;
+      const R = D/2, SR = SD/2, tr = taperRun(p), hasTaper = SD > D;
+      const W = svgEl.clientWidth || 700, H = svgEl.clientHeight || 420;
+      // Symmetric padding — centerline at true vertical centre
+      const padL=80, padR=50, padT=52, padB=52;
+      const sc = Math.min((W-padL-padR)/OAL, (H-padT-padB)/(Math.max(R,SR)*2.2));
+      const ox = padL;
+      const oy = padT + (H-padT-padB)/2;  // exact centre
+      const mx = x => ox + x*sc;
+      const my = y => oy - y*sc;           // +y = up, -y = down (mirror)
+
+      // ── Centerline ──
+      g.appendChild(mkLine(mx(0)-14,my(0),mx(OAL)+20,my(0),'#1e4060',1,'8,4'));
+
+      // ── Full closed body fill (top half + end cap + bottom half) ──
+      // Top half: tip → corner → cutting OD → [taper] → shank OD
+      let topPath = `M${mx(0)} ${my(R-r)} A${r*sc} ${r*sc} 0 0 1 ${mx(r)} ${my(R)} L${mx(LOC)} ${my(R)}`;
+      if (hasTaper) topPath += ` L${mx(LOC+tr)} ${my(SR)}`;
+      topPath += ` L${mx(OAL)} ${my(SR)}`;
+
+      // Mirror (bottom): reverse, negate Y
+      let botPath = ` L${mx(OAL)} ${my(-SR)}`;
+      if (hasTaper) botPath += ` L${mx(LOC+tr)} ${my(-SR)} L${mx(LOC)} ${my(-R)}`;
+      else          botPath += ` L${mx(LOC)} ${my(-R)}`;
+      botPath += ` A${r*sc} ${r*sc} 0 0 1 ${mx(0)} ${my(-(R-r))}`;
+
+      // Full body
+      const fullPath = topPath + botPath + ` Z`;  // topPath already starts with M
+      g.appendChild(mkPath(fullPath,'rgba(0,120,180,0.08)','none',0));
+
+      // Cut zone fill (tip to LOC, full height)
+      let cutTop = `M${mx(0)} ${my(R-r)} A${r*sc} ${r*sc} 0 0 1 ${mx(r)} ${my(R)} L${mx(LOC)} ${my(R)}`;
+      let cutBot = ` L${mx(LOC)} ${my(-R)} L${mx(r)} ${my(-R)} A${r*sc} ${r*sc} 0 0 0 ${mx(0)} ${my(-(R-r))} Z`;
+      g.appendChild(mkPath(cutTop+cutBot,'rgba(0,200,255,0.07)','none',0));
+
+      // ── End cap (shank back face) ──
+      g.appendChild(mkLine(mx(OAL),my(SR),mx(OAL),my(-SR),'#4a9eff',2));
+
+      // ── End face (tip) ──
+      g.appendChild(mkLine(mx(0),my(R-r),mx(0),my(-(R-r)),'#00c8ff',2));
+
+      // ── LOC divider ──
+      g.appendChild(mkLine(mx(LOC),my(R*1.08),mx(LOC),my(-R*1.08),'#1e3a50',1,'4,3'));
+
+      // ── Top profile outline ──
+      let topProf = `M${mx(0)} ${my(R-r)} A${r*sc} ${r*sc} 0 0 1 ${mx(r)} ${my(R)} L${mx(LOC)} ${my(R)}`;
+      if (hasTaper) topProf += ` L${mx(LOC+tr)} ${my(SR)}`;
+      topProf += ` L${mx(OAL)} ${my(SR)}`;
+      g.appendChild(mkPath(topProf,'none','#00c8ff',2));
+
+      // ── Bottom profile outline (mirror) ──
+      let botProf = `M${mx(0)} ${my(-(R-r))} A${r*sc} ${r*sc} 0 0 0 ${mx(r)} ${my(-R)} L${mx(LOC)} ${my(-R)}`;
+      if (hasTaper) botProf += ` L${mx(LOC+tr)} ${my(-SR)}`;
+      botProf += ` L${mx(OAL)} ${my(-SR)}`;
+      g.appendChild(mkPath(botProf,'none','#00c8ff',2));
+
+      // ── Taper angle label ──
+      if (hasTaper) {
+        const lx = (mx(LOC)+mx(LOC+tr))/2+6, ly = (my(R)+my(SR))/2-4;
+        g.appendChild(mkText(lx,ly,'30°','#4a9eff',10));
+      }
+
+      // ── Helix flute spirals ──
+      // Only draw when we have a helix angle and flute count from a selected geometry
+      const helixDeg  = p.helix_angle;
+      const fluteN    = p.flute_count || 4;
+      if (helixDeg && helixDeg > 0 && LOC > 0) {
+        // In side-view, a helix projects as a sine wave:
+        //   pitch = π × D / tan(helix_angle)  [axial distance per full revolution]
+        //   y(x)  = R × sin(2π × x / pitch + phase)
+        // Each flute starts at a different phase (evenly spaced)
+        const helixRad  = helixDeg * Math.PI / 180;
+        const pitch     = Math.PI * D / Math.tan(helixRad);   // in model units
+        const pitchPx   = pitch * sc;                          // in SVG pixels
+        const locPx     = LOC * sc;
+        const RPx       = R * sc;
+        const steps     = Math.max(80, Math.round(locPx * 2)); // smoothness
+
+        // Create clipPath scoped to the cutting zone
+        const clipId = 'fluteClip_' + Date.now();
+        const svgDefs = svgEl.querySelector('defs') || (() => {
+          const d = document.createElementNS('http://www.w3.org/2000/svg','defs');
+          svgEl.insertBefore(d, svgEl.firstChild); return d;
+        })();
+        // Remove any previous clip
+        svgDefs.querySelectorAll('[id^="fluteClip_"]').forEach(el => el.remove());
+        const clipEl = document.createElementNS('http://www.w3.org/2000/svg','clipPath');
+        clipEl.setAttribute('id', clipId);
+        const clipRect = document.createElementNS('http://www.w3.org/2000/svg','rect');
+        clipRect.setAttribute('x',      mx(r));
+        clipRect.setAttribute('y',      my(R) - 2);
+        clipRect.setAttribute('width',  mx(LOC) - mx(r));
+        clipRect.setAttribute('height', my(-R) - my(R) + 4);
+        clipEl.appendChild(clipRect);
+        svgDefs.appendChild(clipEl);
+
+        const fluteGroup = document.createElementNS('http://www.w3.org/2000/svg','g');
+        fluteGroup.setAttribute('clip-path', `url(#${clipId})`);
+
+        for (let f = 0; f < fluteN; f++) {
+          const phase = (2 * Math.PI * f) / fluteN;
+          let pts = [];
+          for (let i = 0; i <= steps; i++) {
+            const xModel = r + (i / steps) * (LOC - r);  // start at end of corner radius
+            const xSvg   = mx(xModel);
+            const sinVal = Math.sin((2 * Math.PI * xModel / pitch) + phase);
+            const ySvg   = oy - sinVal * RPx;
+            pts.push(`${i === 0 ? 'M' : 'L'}${xSvg.toFixed(1)} ${ySvg.toFixed(1)}`);
+          }
+          const fluteEl = document.createElementNS('http://www.w3.org/2000/svg','path');
+          fluteEl.setAttribute('d', pts.join(' '));
+          fluteEl.setAttribute('fill', 'none');
+          fluteEl.setAttribute('stroke', 'rgba(0,200,255,0.32)');
+          fluteEl.setAttribute('stroke-width', '1');
+          fluteEl.setAttribute('stroke-linecap', 'round');
+          fluteGroup.appendChild(fluteEl);
+        }
+        g.appendChild(fluteGroup);
+      }
+
+      // ── Tip dot ──
+      g.appendChild(mkCircle(mx(0),my(0),3,'#e8860a'));
+
+      // ── Dimensions ──
+      const unitSym = state.module?.UNIT_SYSTEMS?.[state.activeUnit]?.symbol || 'in';
+      const f = n => state.activeUnit === 'metric' ? n.toFixed(3) : n.toFixed(4);
+
+      // D — full diameter, left of tip
+      dimVert(g, mx(0), my(R), my(-R), `D=${f(D)}${unitSym}`, -36);
+
+      // LOC — below centreline
+      dimHoriz(g, mx(0), mx(LOC), my(0), `LOC=${f(LOC)}${unitSym}`, Math.round(Math.max(R,SR)*sc)+22, oy);
+
+      // OAL — below LOC
+      dimHoriz(g, mx(0), mx(OAL), my(0), `OAL=${f(OAL)}${unitSym}`, Math.round(Math.max(R,SR)*sc)+40, oy);
+
+      // SD — right side if different
+      if (SD !== D) dimVert(g, mx(OAL), my(SR), my(-SR), `SD=${f(SD)}${unitSym}`, -36);
+
+      // CR leader — upper left
+      const ang = (90+181)/2*Math.PI/180;
+      const lx = r + r*Math.cos(ang), ly = (R-r) + r*Math.sin(ang);
+      g.appendChild(mkLine(mx(lx),my(ly),mx(lx)-20,my(ly)-20,'#e8860a',0.8));
+      g.appendChild(mkCircle(mx(lx),my(ly),2,'#e8860a'));
+      const crt = mkText(mx(lx)-23,my(ly)-27,`CR=${f(r)}${unitSym}`, '#e8860a',10);
+      crt.setAttribute('text-anchor','end'); g.appendChild(crt);
+    },
+
+    generateDXF(p) {
+      const mm = v => v*25.4, f8 = n => n.toFixed(8), N = '\r\n';
+      const D=mm(p.diameter),r=mm(p.corner_radius),LOC=mm(p.loc),SD=mm(p.shank_diameter),OAL=mm(p.oal);
+      const R=D/2,SR=SD/2,tr=mm(taperRun(p)),hasTaper=p.shank_diameter>p.diameter;
+      let h=100; const nh=()=>(h++).toString(16).toUpperCase();
+      const ln=(x1,y1,x2,y2)=>'  0'+N+'LINE'+N+'  5'+N+nh()+N+'100'+N+'AcDbEntity'+N+'  8'+N+'Profile'+N+'  6'+N+'ByLayer'+N+' 62'+N+'256'+N+'100'+N+'AcDbLine'+N+' 10'+N+f8(x1)+N+' 20'+N+f8(y1)+N+' 30'+N+'0.0'+N+' 11'+N+f8(x2)+N+' 21'+N+f8(y2)+N+' 31'+N+'0.0'+N;
+      const arc=(cx,cy,rd,a0,a1)=>'  0'+N+'ARC'+N+'  5'+N+nh()+N+'100'+N+'AcDbEntity'+N+'  8'+N+'Profile'+N+'  6'+N+'ByLayer'+N+' 62'+N+'256'+N+'100'+N+'AcDbCircle'+N+' 10'+N+f8(cx)+N+' 20'+N+f8(cy)+N+' 30'+N+'0.0'+N+' 40'+N+f8(rd)+N+'100'+N+'AcDbArc'+N+' 50'+N+f8(a0)+N+' 51'+N+f8(a1)+N;
+      const hdr='  0'+N+'SECTION'+N+'  2'+N+'HEADER'+N+'  9'+N+'$ACADVER'+N+'  1'+N+'AC1015'+N+'  9'+N+'$INSUNITS'+N+' 70'+N+'4'+N+'  9'+N+'$EXTMIN'+N+' 10'+N+'0.0'+N+' 20'+N+'0.0'+N+' 30'+N+'0.0'+N+'  9'+N+'$EXTMAX'+N+' 10'+N+f8(OAL)+N+' 20'+N+f8(Math.max(R,SR))+N+' 30'+N+'0.0'+N+'  0'+N+'ENDSEC'+N;
+      const tbl='  0'+N+'SECTION'+N+'  2'+N+'TABLES'+N+'  0'+N+'TABLE'+N+'  2'+N+'LAYER'+N+'  5'+N+'32'+N+'100'+N+'AcDbSymbolTable'+N+' 70'+N+'1'+N+'  0'+N+'LAYER'+N+'  5'+N+'33'+N+'100'+N+'AcDbSymbolTableRecord'+N+'100'+N+'AcDbLayerTableRecord'+N+'  2'+N+'Profile'+N+' 70'+N+'0'+N+' 62'+N+'7'+N+'  6'+N+'Continuous'+N+'  0'+N+'ENDTAB'+N+'  0'+N+'TABLE'+N+'  2'+N+'BLOCK_RECORD'+N+'  5'+N+'41'+N+'100'+N+'AcDbSymbolTable'+N+' 70'+N+'0'+N+'  0'+N+'BLOCK_RECORD'+N+'  5'+N+'42'+N+'100'+N+'AcDbSymbolTableRecord'+N+'100'+N+'AcDbBlockTableRecord'+N+'  2'+N+'*Model_Space'+N+'  0'+N+'ENDTAB'+N+'  0'+N+'ENDSEC'+N;
+      const blk='  0'+N+'SECTION'+N+'  2'+N+'BLOCKS'+N+'  0'+N+'BLOCK'+N+'  5'+N+'44'+N+'100'+N+'AcDbEntity'+N+'  8'+N+'0'+N+'100'+N+'AcDbBlockBegin'+N+'  2'+N+'*Model_Space'+N+' 70'+N+'0'+N+' 10'+N+'0.0'+N+' 20'+N+'0.0'+N+' 30'+N+'0.0'+N+'  3'+N+'*Model_Space'+N+'  1'+N+N+'  0'+N+'ENDBLK'+N+'  5'+N+'45'+N+'100'+N+'AcDbEntity'+N+'100'+N+'AcDbBlockEnd'+N+'  0'+N+'ENDSEC'+N;
+      let ent='  0'+N+'SECTION'+N+'  2'+N+'ENTITIES'+N;
+      ent+=ln(0,0,0,R-r); ent+=arc(r,R-r,r,90,181); ent+=ln(r,R,LOC,R);
+      if(hasTaper){ent+=ln(LOC,R,LOC+tr,SR);ent+=ln(LOC+tr,SR,OAL,SR);}else{ent+=ln(LOC,R,OAL,SR);}
+      ent+='  0'+N+'ENDSEC'+N;
+      return hdr+tbl+blk+ent+'  0'+N+'SECTION'+N+'  2'+N+'OBJECTS'+N+'  0'+N+'DICTIONARY'+N+'  5'+N+'90'+N+'100'+N+'AcDbDictionary'+N+'  0'+N+'ENDSEC'+N+'  0'+N+'EOF'+N;
+    }
+  };
+})();
+
+// ═══════════════════════════════════════════════════════════════
+// SVG HELPERS
+// ═══════════════════════════════════════════════════════════════
+function mkEl(tag,attrs){const e=document.createElementNS('http://www.w3.org/2000/svg',tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));return e;}
+function mkLine(x1,y1,x2,y2,stroke,sw,dash){const a={x1,y1,x2,y2,stroke,'stroke-width':sw||1};if(dash)a['stroke-dasharray']=dash;return mkEl('line',a);}
+function mkPath(d,fill,stroke,sw){return mkEl('path',{d,fill:fill||'none',stroke:stroke||'none','stroke-width':sw||1,'stroke-linecap':'round','stroke-linejoin':'round'});}
+function mkCircle(cx,cy,r,fill){return mkEl('circle',{cx,cy,r,fill});}
+function mkText(x,y,txt,fill,fs,anchor){const t=document.createElementNS('http://www.w3.org/2000/svg','text');t.setAttribute('x',x);t.setAttribute('y',y);t.setAttribute('fill',fill||'#e8860a');t.setAttribute('font-family',"'Share Tech Mono',monospace");t.setAttribute('font-size',fs||10);t.setAttribute('text-anchor',anchor||'middle');t.setAttribute('dominant-baseline','central');t.textContent=txt;return t;}
+
+function dimHoriz(g, x1, x2, yRef, label, offsetDown, oy) {
+  const ly = oy + offsetDown;
+  g.appendChild(mkLine(x1,yRef,x1,ly,'#e8860a',0.5,'3,2'));
+  g.appendChild(mkLine(x2,yRef,x2,ly,'#e8860a',0.5,'3,2'));
+  g.appendChild(mkLine(x1,ly,x2,ly,'#e8860a',1));
+  const mx=(x1+x2)/2, tw=label.length*6+8;
+  g.appendChild(mkEl('rect',{x:mx-tw/2,y:ly-8,width:tw,height:16,fill:'#0d0f14',rx:2}));
+  g.appendChild(mkText(mx,ly,label,'#e8860a',10));
+}
+function dimVert(g, x, y1, y2, label, offsetSide) {
+  const lx = x + offsetSide;
+  const dir = offsetSide > 0 ? 1 : -1;
+  g.appendChild(mkLine(x,y1,lx,y1,'#e8860a',0.5,'3,2'));
+  g.appendChild(mkLine(x,y2,lx,y2,'#e8860a',0.5,'3,2'));
+  g.appendChild(mkLine(lx,y1,lx,y2,'#e8860a',1));
+  const my=(y1+y2)/2, tw=label.length*6+8;
+  g.appendChild(mkEl('rect',{x:lx-tw/2-2,y:my-8,width:tw+4,height:16,fill:'#0d0f14',rx:2}));
+  g.appendChild(mkText(lx,my,label,'#e8860a',10));
+}
+
+// ═══════════════════════════════════════════════════════════════
+// CLASS PICKER ICONS
+// ═══════════════════════════════════════════════════════════════
+function classIcon(code) {
+  const s = (d,c='#00c8ff',sw=1.5)=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const icons = {
+    'EM-CR': `<svg viewBox="0 0 80 80" width="80" height="80">${s('M40 62 L40 24 Q40 18 46 18 L62 18 L62 62')}<line x1="34" y1="62" x2="66" y2="62" stroke="#00c8ff" stroke-width="1.5"/><text x="40" y="72" fill="#5a6077" font-size="8" font-family="monospace" text-anchor="middle">CR</text></svg>`,
+    'EM-SQ': `<svg viewBox="0 0 80 80" width="80" height="80">${s('M34 62 L34 18 L46 18 L46 62 Z')}<line x1="30" y1="62" x2="50" y2="62" stroke="#00c8ff" stroke-width="1.5"/></svg>`,
+    'EM-BN': `<svg viewBox="0 0 80 80" width="80" height="80">${s('M34 62 Q34 18 40 14 Q46 18 46 62')}<line x1="30" y1="62" x2="50" y2="62" stroke="#00c8ff" stroke-width="1.5"/></svg>`,
+    'EM-CHF':`<svg viewBox="0 0 80 80" width="80" height="80">${s('M34 62 L34 22 L37 18 L43 18 L46 22 L46 62')}<line x1="30" y1="62" x2="50" y2="62" stroke="#00c8ff" stroke-width="1.5"/></svg>`,
+    'DR':    `<svg viewBox="0 0 80 80" width="80" height="80">${s('M36 18 L36 55 L40 62 L44 55 L44 18 Z')}</svg>`,
+    'SD':    `<svg viewBox="0 0 80 80" width="80" height="80">${s('M38 18 L38 38 L34 38 L34 55 L30 55 L30 62 L50 62 L50 55 L46 55 L46 38 L42 38 L42 18 Z')}</svg>`,
+    'RM':    `<svg viewBox="0 0 80 80" width="80" height="80">${s('M36 18 L36 62 L44 62 L44 18 Z')}${s('M33 18 L47 18','#4a9eff',1)}</svg>`,
+    'CM':    `<svg viewBox="0 0 80 80" width="80" height="80">${s('M30 62 L36 18 L44 18 L50 62')}<line x1="26" y1="62" x2="54" y2="62" stroke="#00c8ff" stroke-width="1.5"/></svg>`,
+    'TM':    `<svg viewBox="0 0 80 80" width="80" height="80">${s('M36 18 L36 62 L44 62 L44 18')}${s('M33 25 L47 28 M33 33 L47 36 M33 41 L47 44 M33 49 L47 52','#4a9eff',1)}</svg>`,
+    'CS':    `<svg viewBox="0 0 80 80" width="80" height="80">${s('M26 62 L40 30 L54 62')}<line x1="26" y1="62" x2="54" y2="62" stroke="#00c8ff" stroke-width="1.5"/></svg>`,
+  };
+  return icons[code] || `<svg viewBox="0 0 80 80" width="80" height="80"><text x="40" y="44" fill="#5a6077" font-size="11" font-family="monospace" text-anchor="middle">${code}</text></svg>`;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// COATINGS + GEOMETRY LOADERS
+// ═══════════════════════════════════════════════════════════════
+async function loadCoatings() {
+  try {
+    const coatings = await sbGet('/rest/v1/coatings?order=name&select=id,name,code');
+    const sel = document.getElementById('sel_coating');
+    if (sel) {
+      coatings.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c.id;
+        opt.textContent = c.name + (c.code ? ' (' + c.code + ')' : '');
+        sel.appendChild(opt);
+      });
+    }
+  } catch(e) { console.warn('Could not load coatings:', e.message); }
+}
+
+async function loadApplicationSelectors() {
+  // Load material groups
+  try {
+    const mgs = await sbGet('/rest/v1/material_groups?order=name&select=id,name');
+    const mgList = document.getElementById('mat-group-list');
+    if (mgList) {
+      mgs.forEach(mg => {
+        const lbl = document.createElement('label');
+        lbl.className = 'app-checkbox';
+        lbl.innerHTML = `<input type="checkbox" value="${mg.id}" onchange="scheduleGeometryRefresh()"><span>${mg.name}</span>`;
+        mgList.appendChild(lbl);
+      });
+    }
+  } catch(e) { console.warn('Could not load material groups:', e.message); }
+
+  // Load operations filtered to this tool class
+  try {
+    let opsUrl = '/rest/v1/machining_operations?order=sort_order&select=id,name';
+    if (state.toolClass) {
+      // Get operations valid for this class via tool_class_operations
+      const validOps = await sbGet(`/rest/v1/tool_class_operations?tool_class_id=eq.${state.toolClass.id}&select=machining_operation_id`);
+      const validIds = validOps.map(r => r.machining_operation_id);
+      if (validIds.length) {
+        opsUrl = `/rest/v1/machining_operations?id=in.(${validIds.join(',')})&order=sort_order&select=id,name`;
+      }
+    }
+    const ops = await sbGet(opsUrl);
+    const opList = document.getElementById('op-list');
+    if (opList) {
+      ops.forEach(op => {
+        const lbl = document.createElement('label');
+        lbl.className = 'app-checkbox';
+        lbl.innerHTML = `<input type="checkbox" value="${op.id}" onchange="scheduleGeometryRefresh()"><span>${op.name}</span>`;
+        opList.appendChild(lbl);
+      });
+    }
+  } catch(e) { console.warn('Could not load operations:', e.message); }
+
+  // Restore saved selections (after DOM is populated)
+  setTimeout(() => {
+    if (state._savedMaterialGroupIds?.length) {
+      state._savedMaterialGroupIds.forEach(id => {
+        const cb = document.querySelector(`#mat-group-list input[value="${id}"]`);
+        if (cb) cb.checked = true;
+      });
+      delete state._savedMaterialGroupIds;
+    }
+    if (state._savedOperationIds?.length) {
+      state._savedOperationIds.forEach(id => {
+        const cb = document.querySelector(`#op-list input[value="${id}"]`);
+        if (cb) cb.checked = true;
+      });
+      delete state._savedOperationIds;
+    }
+  }, 100);
+}
+
+let _geomDebounce = null;
+function scheduleGeometryRefresh() {
+  clearTimeout(_geomDebounce);
+  _geomDebounce = setTimeout(refreshGeometries, 600);
+}
+
+async function refreshGeometries() {
+  if (!state.toolClass) return;
+  const p = state.module?.getParams();
+  if (!p || !p.diameter || !p.loc) return;
+  if (state.module?.validate(p).some(e => e.code === 'diameter' || e.code === 'loc')) return;
+
+  const hint = document.getElementById('geomHint');
+  const sel  = document.getElementById('sel_geometry');
+  if (!sel) return;
+
+  if (hint) hint.textContent = 'Finding closest geometries…';
+
+  try {
+    const p_flute = (p.flute_count && p.flute_count > 0) ? p.flute_count : null;
+    const p_mats  = p.material_group_ids?.length ? p.material_group_ids : null;
+    const p_ops   = p.operation_ids?.length      ? p.operation_ids      : null;
+    const res = await fetch(`${SUPA_URL}/rest/v1/rpc/get_applicable_geometries`, {
+      method: 'POST',
+      headers: HEADERS,
+      body: JSON.stringify({
+        p_tool_class_id:      state.toolClass.id,
+        p_diameter:           p.diameter,
+        p_loc:                p.loc,
+        p_flute_count:        p_flute,
+        p_material_group_ids: p_mats,
+        p_operation_ids:      p_ops
+      })
+    });
+    if (!res.ok) throw new Error('RPC HTTP ' + res.status);
+    const rows = await res.json();
+
+    const prev = sel.value;
+    sel.innerHTML = '<option value="">— Select geometry —</option>';
+
+    rows.forEach(r => {
+      const opt = document.createElement('option');
+      opt.value = r.geometry_id;
+      opt.dataset.template    = r.template_code;
+      opt.dataset.fluteCount   = r.flute_count;
+      opt.dataset.helixAngle   = r.helix_angle || 30;
+      opt.dataset.description  = r.geometry_description || '';
+      const diaLabel = r.matched_diameter === parseFloat(p.diameter).toFixed(4)
+        ? r.matched_diameter + '"' : '≈' + r.matched_diameter + '"';
+      const locLabel = Math.abs(r.matched_loc - p.loc) < 0.001
+        ? r.matched_loc + '"' : '≈' + r.matched_loc + '"';
+      const scoreSuffix = (p_ops && r.operation_score > 0) ? '  ★' + r.operation_score : '';
+      const matSuffix   = (p_mats && !r.material_match) ? ' ✗' : '';
+      opt.textContent = r.geometry_name + '  |  ' + r.flute_count + 'FL  Ø' + diaLabel + '  LOC' + locLabel + scoreSuffix + matSuffix;
+      sel.appendChild(opt);
+    });
+
+    // Restore previous selection or saved geometry
+    const target = prev || state._savedGeometryId;
+    let restoredGeometry = false;
+    if (target && sel.querySelector(`option[value="${target}"]`)) {
+      sel.value = target;
+      state._savedGeometryId = null;
+      restoredGeometry = true;
+    }
+
+    if (hint) hint.textContent = rows.length + ' geometries available for these dimensions';
+
+    // Redraw profile with the restored geometry's helix angle
+    if (restoredGeometry) { updateBuilder(); updateGeomDescription(); }
+  } catch(e) {
+    if (hint) hint.textContent = 'Could not load geometries: ' + e.message;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// DESCRIPTION REGENERATION
+// ═══════════════════════════════════════════════════════════════
+async function regenerateDescription() {
+  if (!state.recordId) return;
+  const btn = document.getElementById('btnRegen');
+  if (btn) btn.disabled = true;
+  setSaveStatus('Regenerating description…', '#7a9ab0');
+  try {
+    // Flip regenerate_description to true — trigger clears override and re-applies template
+    await sbPatch(`/rest/v1/tool_configurations?id=eq.${state.recordId}`, {
+      regenerate_description: true
+    });
+    setSaveStatus('Description regenerated ✓', '#2db87a', 3000);
+  } catch(e) {
+    setSaveStatus('Regenerate failed: ' + e.message, '#e03030', 5000);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// UNIT SWITCHING
+// ═══════════════════════════════════════════════════════════════
+function switchUnit(unitKey) {
+  if (!state.module) return;
+  const fromUnit = state.activeUnit || 'inch';
+  if (unitKey === fromUnit) return;
+  const from = state.module.UNIT_SYSTEMS?.[fromUnit];
+  const to   = state.module.UNIT_SYSTEMS?.[unitKey];
+  if (!from || !to) return;
+
+  const convFactor = to.factor / from.factor; // e.g. inch→mm = 25.4
+
+  const dimCodes = ['diameter','corner_radius','loc','shank_diameter','oal'];
+  dimCodes.forEach(code => {
+    // Convert main value
+    const inp = document.getElementById('inp_' + code);
+    if (inp && inp.value !== '') {
+      inp.value = (parseFloat(inp.value) * convFactor).toFixed(to.decimals);
+      inp.step = to.step;
+    }
+    // Convert tolerances
+    const pi = document.getElementById('tol_plus_'  + code);
+    const mi = document.getElementById('tol_minus_' + code);
+    if (pi && pi.value !== '') pi.value = (parseFloat(pi.value) * convFactor).toFixed(to.decimals + 1);
+    if (mi && mi.value !== '') mi.value = (parseFloat(mi.value) * convFactor).toFixed(to.decimals + 1);
+    // Update unit label
+    const ul = document.getElementById('unit_lbl_' + code);
+    if (ul) ul.textContent = to.symbol;
+  });
+
+  // Update toggle button styles
+  const btnIn  = document.getElementById('unit_btn_inch');
+  const btnMm  = document.getElementById('unit_btn_metric');
+  if (btnIn && btnMm) {
+    btnIn.style.background  = unitKey === 'inch'   ? 'var(--accent)' : 'transparent';
+    btnIn.style.color       = unitKey === 'inch'   ? '#000'          : 'var(--muted)';
+    btnMm.style.background  = unitKey === 'metric' ? 'var(--accent)' : 'transparent';
+    btnMm.style.color       = unitKey === 'metric' ? '#000'          : 'var(--muted)';
+  }
+
+  state.activeUnit = unitKey;
+  updateBuilder();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// TOLERANCE VALIDATION
+// ═══════════════════════════════════════════════════════════════
+function validateTolerance(code) {
+  const defs = state.tolDefaults?.[code];
+  if (!defs) return;
+  const plusEl  = document.getElementById('tol_plus_'  + code);
+  const minusEl = document.getElementById('tol_minus_' + code);
+  const errEl   = document.getElementById('tol_err_'   + code);
+  let err = '';
+
+  if (plusEl && defs.plusMax != null) {
+    const v = parseFloat(plusEl.value);
+    if (!isNaN(v) && v > defs.plusMax) {
+      plusEl.style.borderColor = 'var(--err)';
+      err = `+max ${defs.plusMax.toFixed(4)}`;
+    } else {
+      plusEl.style.borderColor = '#1a2a3a';
+    }
+  }
+  if (minusEl && defs.minusMin != null) {
+    const v = parseFloat(minusEl.value);
+    if (!isNaN(v) && v < defs.minusMin) {
+      minusEl.style.borderColor = 'var(--err)';
+      err = err ? err + ' / ' : '';
+      err += `−min ${defs.minusMin.toFixed(4)}`;
+    } else {
+      minusEl.style.borderColor = '#1a2a3a';
+    }
+  }
+  if (errEl) {
+    errEl.style.color = err ? 'var(--err)' : 'transparent';
+    errEl.title = err;
+    errEl.textContent = err ? '!' : '!';
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// GEOMETRY DESCRIPTION
+// ═══════════════════════════════════════════════════════════════
+function updateGeomDescription() {
+  const sel  = document.getElementById('sel_geometry');
+  const desc = document.getElementById('geomDescription');
+  if (!sel || !desc) return;
+  const selected = sel.selectedOptions[0];
+  const text = selected?.dataset?.description || '';
+  if (text) {
+    desc.textContent = text;
+    desc.style.display = 'block';
+  } else {
+    desc.style.display = 'none';
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ROUTING WARNING + REGENERATION
+// ═══════════════════════════════════════════════════════════════
+function updateRoutingWarning() {
+  const warning = document.getElementById('routingWarning');
+  const btn = document.getElementById('btnRegenRouting');
+  if (!warning || !btn) return;
+
+  // Only relevant if an item has been generated (geometry_id_at_last_routing is set)
+  const hasItem = !!state.geometryIdAtLastRouting;
+  const geomChanged = hasItem &&
+    state.geometryIdAtLastRouting !== (document.getElementById('sel_geometry')?.value || null);
+
+  // Show regen routing button whenever an item exists
+  btn.style.display = hasItem ? 'block' : 'none';
+
+  // Show warning only when geometry has changed since last routing gen
+  warning.style.display = geomChanged ? 'block' : 'none';
+}
+
+async function regenerateRouting() {
+  if (!state.recordId) return;
+  const btn = document.getElementById('btnRegenRouting');
+  if (btn) btn.disabled = true;
+  setSaveStatus('Regenerating routing…', '#7a9ab0');
+  try {
+    await sbPatch(`/rest/v1/tool_configurations?id=eq.${state.recordId}`, {
+      regenerate_routing: true
+    });
+    // Update our snapshot so the warning clears
+    const currentGeomId = document.getElementById('sel_geometry')?.value || null;
+    state.geometryIdAtLastRouting = currentGeomId;
+    updateRoutingWarning();
+    setSaveStatus('Routing regenerated ✓ — step instructions preserved', '#2db87a', 4000);
+  } catch(e) {
+    setSaveStatus('Regenerate routing failed: ' + e.message, '#e03030', 5000);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// LOCK INDICATOR
+// ═══════════════════════════════════════════════════════════════
+function updateLockIndicator() {
+  const locked = state.designLocked;
+  // Update or create lock badge in header
+  let badge = document.getElementById('lockBadge');
+  if (!badge) {
+    badge = document.createElement('div');
+    badge.id = 'lockBadge';
+    badge.style.cssText = 'font-family:var(--mono);font-size:10px;padding:3px 10px;border-radius:2px;letter-spacing:1px;display:none;';
+    const spacer = document.querySelector('.hdr-spacer');
+    if (spacer) spacer.insertAdjacentElement('afterend', badge);
+  }
+  if (locked) {
+    badge.style.display = 'block';
+    badge.style.background = 'rgba(232,134,10,.15)';
+    badge.style.color = '#e8860a';
+    badge.style.border = '1px solid rgba(232,134,10,.4)';
+    badge.textContent = '🔒 DESIGN LOCKED';
+    // Show warning in save status
+    setSaveStatus('Design locked — dimensions will save but routing will NOT re-sync', '#e8860a');
+  } else {
+    badge.style.display = 'none';
+    // Clear any lock message
+    const el = document.querySelector('.save-status');
+    if (el && el.textContent.includes('Design locked')) el.style.display = 'none';
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// PDF DRAWING GENERATION
+// ═══════════════════════════════════════════════════════════════
+
+async function loadJsPDF() {
+  if (window.jspdf) return window.jspdf.jsPDF;
+  return new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+    s.onload = () => res(window.jspdf.jsPDF); s.onerror = rej;
+    document.head.appendChild(s);
+  });
+}
+async function loadJsBarcode() {
+  if (window.JsBarcode) return;
+  return new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js';
+    s.onload = res; s.onerror = rej;
+    document.head.appendChild(s);
+  });
+}
+function makeBarcodeDataURL(text) {
+  if (!text || !window.JsBarcode) return null;
+  try {
+    const c = document.createElement('canvas');
+    JsBarcode(c, text, {format:'CODE128', width:2, height:50, displayValue:false, margin:0});
+    return c.toDataURL('image/png');
+  } catch(e) { return null; }
+}
+
+// Draw arc as line segments (PDF y-down, angles in degrees, 0=right, 90=down)
+function pdfArc(pdf, cx, cy, r, a0, a1, steps) {
+  steps = steps || 18;
+  let px, py;
+  for (let i = 0; i <= steps; i++) {
+    const a = (a0 + (a1-a0)*i/steps) * Math.PI/180;
+    const x = cx + r*Math.cos(a), y = cy + r*Math.sin(a);
+    if (i > 0) pdf.line(px, py, x, y);
+    px = x; py = y;
+  }
+}
+
+function drawPDFProfile(pdf, p, areaX, areaY, areaW, areaH) {
+  const D=p.diameter, r=p.corner_radius, LOC=p.loc, SD=p.shank_diameter, OAL=p.oal;
+  const R=D/2, SR=SD/2, hasTaper=SD>D;
+  const TAN30=Math.tan(30*Math.PI/180);
+  const trRun=hasTaper?((SD/2-D/2)/TAN30):0;
+
+  const uf=state.activeUnit==='metric'?1:25.4;
+  const Rm=R*uf, SRm=SR*uf, rm=r*uf, LOCm=LOC*uf, OALm=OAL*uf, trmm=trRun*uf;
+
+  // Fixed space reserved for each dimension annotation (mm in PDF)
+  const dimLeft=28;   // D dimension
+  const dimRight=hasTaper?28:4; // SD dim only if taper
+  const dimTop=14;    // CR leader
+  const dimBot=26;    // LOC + OAL rows
+
+  const innerW=areaW-dimLeft-dimRight;
+  const innerH=areaH-dimTop-dimBot;
+  const scX=innerW/OALm;
+  const scY=innerH/(Math.max(Rm,SRm)*2.2);
+  const sc=Math.min(scX,scY);
+
+  // Profile origin - centred in the inner box
+  const profileW=OALm*sc, profileH=Math.max(Rm,SRm)*2*sc;
+  const ox=areaX+dimLeft+(innerW-profileW)/2;
+  const poy=areaY+dimTop+(innerH-profileH)/2+profileH/2;
+  const mx=xm=>ox+xm*sc, my=ym=>poy-ym*sc;
+
+  // ── Light fill ──
+  const bodyPts=[];
+  bodyPts.push([mx(0),my(Rm-rm)]);
+  for(let i=0;i<=18;i++){const a=(270-90*i/18)*Math.PI/180;bodyPts.push([mx(rm)+rm*sc*Math.cos(a),my(Rm-rm)+rm*sc*Math.sin(a)]);}
+  bodyPts.push([mx(LOCm),my(Rm)]);
+  if(hasTaper)bodyPts.push([mx(LOCm+trmm),my(SRm)]);
+  bodyPts.push([mx(OALm),my(SRm)],[mx(OALm),my(-SRm)]);
+  if(hasTaper)bodyPts.push([mx(LOCm+trmm),my(-SRm)]);
+  bodyPts.push([mx(LOCm),my(-Rm)]);
+  for(let i=0;i<=18;i++){const a=(90+90*i/18)*Math.PI/180;bodyPts.push([mx(rm)+rm*sc*Math.cos(a),my(-(Rm-rm))+rm*sc*Math.sin(a)]);}
+  bodyPts.push([mx(0),my(-(Rm-rm))]);
+  pdf.setFillColor(230,236,248);
+  try{pdf.polygon(bodyPts,'F');}catch(e){}
+
+  // ── Centerline ──
+  pdf.setDrawColor(160,160,160); pdf.setLineWidth(0.18);
+  pdf.setLineDashPattern([4,2],0);
+  pdf.line(ox-5,poy,mx(OALm)+6,poy);
+  pdf.setLineDashPattern([],0);
+
+  // ── LOC divider ──
+  pdf.setDrawColor(190,190,190); pdf.setLineWidth(0.15);
+  pdf.setLineDashPattern([2,1.5],0);
+  pdf.line(mx(LOCm),my(Rm*1.06),mx(LOCm),my(-Rm*1.06));
+  pdf.setLineDashPattern([],0);
+
+  // ── Profile outline ──
+  pdf.setDrawColor(0); pdf.setLineWidth(0.4);
+  pdf.line(mx(0),my(0),mx(0),my(Rm-rm));
+  pdfArc(pdf,mx(rm),my(Rm-rm),rm*sc,270,180,18);
+  pdf.line(mx(rm),my(Rm),mx(LOCm),my(Rm));
+  if(hasTaper)pdf.line(mx(LOCm),my(Rm),mx(LOCm+trmm),my(SRm));
+  pdf.line(mx(hasTaper?LOCm+trmm:LOCm),my(SRm),mx(OALm),my(SRm));
+  pdf.line(mx(OALm),my(SRm),mx(OALm),my(-SRm));
+  pdf.line(mx(OALm),my(-SRm),mx(hasTaper?LOCm+trmm:LOCm),my(-SRm));
+  if(hasTaper)pdf.line(mx(LOCm+trmm),my(-SRm),mx(LOCm),my(-Rm));
+  pdf.line(mx(LOCm),my(-Rm),mx(rm),my(-Rm));
+  pdfArc(pdf,mx(rm),my(-(Rm-rm)),rm*sc,90,180,18);
+  pdf.line(mx(0),my(-(Rm-rm)),mx(0),my(0));
+
+  // ── Dimension helpers ──
+  // Horizontal: draw dim line ABOVE the text, text sits below with clear space
+  // No arrows through text — text is placed offset from the line
+  const us=state.activeUnit==='metric'?'mm':'"';
+  const fd=n=>state.activeUnit==='metric'?n.toFixed(3):n.toFixed(4);
+  const getTolStr=code=>{
+    const pi=document.getElementById('tol_plus_'+code);
+    const mi=document.getElementById('tol_minus_'+code);
+    const pv=(pi&&pi.value!=='')?parseFloat(pi.value):null;
+    const mv=(mi&&mi.value!=='')?parseFloat(mi.value):null;
+    if(pv==null&&mv==null)return null;
+    return `${pv!=null?'+'+Math.abs(pv).toFixed(4):''}/${mv!=null?'-'+Math.abs(mv).toFixed(4):''}${us}`;
+  };
+
+  pdf.setDrawColor(0); pdf.setLineWidth(0.2); pdf.setFillColor(0);
+
+  // ── D (vertical, left of profile) ──
+  const dLx=ox-16;
+  pdf.setLineDashPattern([1.5,1],0);
+  pdf.line(mx(0),my(Rm),dLx,my(Rm));
+  pdf.line(mx(0),my(-Rm),dLx,my(-Rm));
+  pdf.setLineDashPattern([],0);
+  // Dim line with arrowheads at ends
+  pdf.line(dLx,my(Rm),dLx,my(-Rm));
+  pdf.triangle(dLx,my(Rm),dLx-0.6,my(Rm)+2.2,dLx+0.6,my(Rm)+2.2,'F');
+  pdf.triangle(dLx,my(-Rm),dLx-0.6,my(-Rm)-2.2,dLx+0.6,my(-Rm)-2.2,'F');
+  // Text placed to left of dim line, avoiding it
+  const tolD=getTolStr('diameter');
+  pdf.setFont('helvetica','normal'); pdf.setFontSize(5.5);
+  const dLabel='D='+fd(D)+us;
+  // White mask on dim line where text will be
+  const dmw=dLabel.length*1.5+3;
+  pdf.setFillColor(255,255,255);
+  pdf.rect(dLx-dmw/2,poy-2.8,dmw,tolD?6:3.5,'F');
+  pdf.setFillColor(0);
+  pdf.text(dLabel,dLx,poy-(tolD?1.2:0),{align:'center',baseline:'middle'});
+  if(tolD){pdf.setFontSize(4.2);pdf.text(tolD,dLx,poy+2,{align:'center',baseline:'middle'});}
+
+  // ── LOC (horizontal, below profile) ──
+  const locY=my(-Math.max(Rm,SRm))+8;
+  const tolLOC=getTolStr('loc');
+  pdf.setLineDashPattern([1.5,1],0); pdf.setFontSize(5.5);
+  pdf.line(mx(0),my(-Rm),mx(0),locY+1);
+  pdf.line(mx(LOCm),my(-Rm),mx(LOCm),locY+1);
+  pdf.setLineDashPattern([],0);
+  pdf.line(mx(0),locY,mx(LOCm),locY);
+  // Arrowheads pointing inward
+  pdf.setFillColor(0);
+  pdf.triangle(mx(0),locY,mx(0)+2.2,locY-0.6,mx(0)+2.2,locY+0.6,'F');
+  pdf.triangle(mx(LOCm),locY,mx(LOCm)-2.2,locY-0.6,mx(LOCm)-2.2,locY+0.6,'F');
+  // Text ABOVE the dim line (not on it)
+  const lcx=(mx(0)+mx(LOCm))/2;
+  const locLbl='LOC='+fd(LOC)+us;
+  const llw=locLbl.length*1.5+4;
+  pdf.setFillColor(255,255,255);
+  pdf.rect(lcx-llw/2,locY-4.5,llw,tolLOC?6:3.5,'F');
+  pdf.setFillColor(0); pdf.setFontSize(5.5);
+  pdf.text(locLbl,lcx,locY-2.5,{align:'center',baseline:'middle'});
+  if(tolLOC){pdf.setFontSize(4.2);pdf.text(tolLOC,lcx,locY+0.5,{align:'center',baseline:'middle'});}
+
+  // ── OAL (horizontal, further below) ──
+  const oalY=locY+(tolLOC?9.5:7);
+  const tolOAL=getTolStr('oal');
+  pdf.setLineDashPattern([1.5,1],0);
+  pdf.line(mx(0),locY+1,mx(0),oalY+1);
+  pdf.line(mx(OALm),my(-SRm),mx(OALm),oalY+1);
+  pdf.setLineDashPattern([],0);
+  pdf.line(mx(0),oalY,mx(OALm),oalY);
+  pdf.setFillColor(0);
+  pdf.triangle(mx(0),oalY,mx(0)+2.2,oalY-0.6,mx(0)+2.2,oalY+0.6,'F');
+  pdf.triangle(mx(OALm),oalY,mx(OALm)-2.2,oalY-0.6,mx(OALm)-2.2,oalY+0.6,'F');
+  const ocx=(mx(0)+mx(OALm))/2;
+  const oalLbl='OAL='+fd(OAL)+us;
+  const olw=oalLbl.length*1.5+4;
+  pdf.setFillColor(255,255,255);
+  pdf.rect(ocx-olw/2,oalY-4.5,olw,tolOAL?6:3.5,'F');
+  pdf.setFillColor(0); pdf.setFontSize(5.5);
+  pdf.text(oalLbl,ocx,oalY-2.5,{align:'center',baseline:'middle'});
+  if(tolOAL){pdf.setFontSize(4.2);pdf.text(tolOAL,ocx,oalY+0.5,{align:'center',baseline:'middle'});}
+
+  // ── SD (vertical, right of profile, only if different) ──
+  if(hasTaper){
+    const sdRx=mx(OALm)+14;
+    pdf.setLineDashPattern([1.5,1],0);
+    pdf.line(mx(OALm),my(SRm),sdRx,my(SRm));
+    pdf.line(mx(OALm),my(-SRm),sdRx,my(-SRm));
+    pdf.setLineDashPattern([],0);
+    pdf.line(sdRx,my(SRm),sdRx,my(-SRm));
+    pdf.setFillColor(0);
+    pdf.triangle(sdRx,my(SRm),sdRx-0.6,my(SRm)+2.2,sdRx+0.6,my(SRm)+2.2,'F');
+    pdf.triangle(sdRx,my(-SRm),sdRx-0.6,my(-SRm)-2.2,sdRx+0.6,my(-SRm)-2.2,'F');
+    const tolSD=getTolStr('shank_diameter');
+    const sdLbl='SD='+fd(SD)+us;
+    const sdw=sdLbl.length*1.5+3;
+    pdf.setFillColor(255,255,255);
+    pdf.rect(sdRx-sdw/2,poy-2.8,sdw,tolSD?6:3.5,'F');
+    pdf.setFillColor(0); pdf.setFontSize(5.5);
+    pdf.text(sdLbl,sdRx,poy-(tolSD?1.2:0),{align:'center',baseline:'middle'});
+    if(tolSD){pdf.setFontSize(4.2);pdf.text(tolSD,sdRx,poy+2,{align:'center',baseline:'middle'});}
+  }
+
+  // ── CR leader (angled, upper-left of corner) ──
+  const crA=(270-45)*Math.PI/180;
+  const crLx=mx(rm)+rm*sc*Math.cos(crA), crLy=my(Rm-rm)+rm*sc*Math.sin(crA);
+  const leaderLen=10;
+  const crEx=crLx-leaderLen*0.707, crEy=crLy-leaderLen*0.707;
+  pdf.setLineWidth(0.2); pdf.setDrawColor(0);
+  pdf.line(crLx,crLy,crEx,crEy);
+  // Short horizontal shelf
+  pdf.line(crEx,crEy,crEx-8,crEy);
+  pdf.setFillColor(0); pdf.circle(crLx,crLy,0.5,'F');
+  const tolCR=getTolStr('corner_radius');
+  const crLbl='CR='+fd(r)+us;
+  pdf.setFontSize(5.5);
+  pdf.text(crLbl,crEx-8,crEy-1.5,{align:'right',baseline:'bottom'});
+  if(tolCR){pdf.setFontSize(4.2);pdf.text(tolCR,crEx-8,crEy+1.5,{align:'right',baseline:'top'});}
+  pdf.setFontSize(5.5);
+  return sc; // drawing scale (PDF mm / real mm) for scale label
+}
+
+
+function drawTitleBlock(pdf, cfg, x, y, w, h, drawingType, partNum, barcodeImg, scaleLabel) {
+  const LOGO_B64 = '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FDHk4xivW6KAON8SeA7bXvEOr397eMLTVPDzaJLAiYZVaR2MgbPXD4xjtn2rG8Q/DjWPEumalFr3iaGW8n0ObRbWaCx8tI0lZGkmdN53SMYo+AVUbTgcmvS6KAOYvPCrXHinXNbF8FGqaLBpgi8vPlGN7hvMznnPn4xgfd688c5qHwvuLrQdG0yLxJNZyab4Wm0D7TBDh2Mn2X98Pm+Uf6MQVzkhzhgRmvSqKAPKbX4SyLeXd6b/AEmxkupNKZrfTdM8iBPsV6bnIG8ktJkqSTxx1xzr638O5b7xffeKLXWFtr5ruxvLENbb0hkt4p4mDjcN6ulxIpA2kZyDmu/ooA858R/Dq41vW7XxFeP4du9WFh9guUvdHNxasgkZ0aNGk3I6l3H3iGDcgYGN7xR4SGr+FrDS7O9TSbzTJIJ9Oura3AS2miGFIiyAYyNyGPIyjEZHBrqKKAPPr3wr408Q6Z5fiXXdEjuba5trzTxp2nyCOO4gmEivJ5khZ1bAUoMYGcNnmqsnw31ae21C6uvEVrJrF14httfjlWwK28ckMUUawlPM3Mm2LruDZOfavS6KAPOPE/w51HWP+ErRNctYIvFGkx2V6DZMxiljjZFkjPmD5TuyVOTx97mrfiH4fPquieOtOGqrF/wlVwkyuYCwtttvBDgjd8+fJz2+9jtmu8ooA8I0Wz8Q2Hi6W9/sy8vtRbxLPImnXmn3flxwSTMhulug/wBmDCAkqwjztxHy2WPq/jbw43iO30qIXYtvsGrWmokmPdvEEgfZ1GM4xnt6GugooA4C5+H13LPdaemtInh+71pdZmtfsv7/AM0TJOYll3YEbSpvPyluSoOMYS3+Ht0lxZ2EmtRt4fstabWYLVbXbP5pmeZYml3YMayvuGFDEAKTjOfQKKAPJJPhBcHw14f0aPVdMSfR9Pjs4dWTT5Ev7dlyTJDKsoxyQQjBlyOQwJFetKMKATnHelooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAP/2Q==';
+  pdf.setDrawColor(0); pdf.setLineWidth(0.3);
+
+  const logoH=16, matH=12, barcH=17, botH=h-logoH-matH-barcH;
+  const y1=y+logoH, y2=y1+matH, y3=y2+barcH;
+  pdf.line(x,y1,x+w,y1); pdf.line(x,y2,x+w,y2); pdf.line(x,y3,x+w,y3);
+
+  // ── Logo row — use real logo image ──
+  // Logo is wide-format: place left-aligned, vertically centred
+  const logoImgW=w*0.72, logoImgH=logoH-4;
+  try {
+    pdf.addImage('data:image/jpeg;base64,'+LOGO_B64,'JPEG',x+3,y+2,logoImgW,logoImgH);
+  } catch(e) {
+    // Fallback text logo
+    pdf.setFontSize(13); pdf.setFont('helvetica','bold');
+    pdf.text('CASTELAR TOOL',x+w/2,y+logoH/2,{align:'center',baseline:'middle'});
+  }
+
+  // ── MATERIAL / COATING row ──
+  pdf.line(x+w/2,y1,x+w/2,y2);
+  pdf.setFontSize(6); pdf.setFont('helvetica','bold');
+  pdf.text('MATERIAL',x+w*0.25,y1+3.5,{align:'center',baseline:'middle'});
+  pdf.text('COATING',x+w*0.75,y1+3.5,{align:'center',baseline:'middle'});
+  pdf.setFont('helvetica','normal'); pdf.setFontSize(7);
+  pdf.text('Solid Carbide',x+w*0.25,y1+8.5,{align:'center',baseline:'middle'});
+  pdf.text(cfg.coatingName||'Uncoated',x+w*0.75,y1+8.5,{align:'center',baseline:'middle'});
+
+  // ── Barcode / Drawing title row ──
+  pdf.line(x+w/2,y2,x+w/2,y3);
+  if(barcodeImg){
+    pdf.addImage(barcodeImg,'PNG',x+4,y2+2,w/2-10,barcH-8);
+  }
+  pdf.setFont('helvetica','normal'); pdf.setFontSize(6);
+  pdf.text(partNum||'—',x+w*0.25,y3-2.5,{align:'center',baseline:'middle'});
+
+  const title=drawingType==='customer'?'CUSTOMER APPROVAL DRAWING':'CUTTER GRINDING DRAWING';
+  pdf.setFont('helvetica','bolditalic'); pdf.setFontSize(7);
+  pdf.setTextColor(210,45,45);
+  pdf.text(title,x+w*0.75,y2+barcH/2,{align:'center',baseline:'middle'});
+  pdf.setTextColor(0);
+
+  // ── Bottom row: DATE | CUSTOMER | SCALE | DRAWN BY ──
+  const cw=w/4;
+  ['DATE','CUSTOMER','SCALE','DRAWN BY'].forEach((lbl,i)=>{
+    if(i>0)pdf.line(x+i*cw,y3,x+i*cw,y3+botH);
+    pdf.setFont('helvetica','bold'); pdf.setFontSize(5);
+    pdf.text(lbl,x+i*cw+cw/2,y3+2.8,{align:'center',baseline:'middle'});
+    pdf.setFont('helvetica','normal'); pdf.setFontSize(6.5);
+    if(lbl==='SCALE')pdf.text(scaleLabel||'NTS',x+i*cw+cw/2,y3+botH-3,{align:'center',baseline:'middle'});
+    if(lbl==='DATE') pdf.text(new Date().toLocaleDateString('en-CA'),x+i*cw+cw/2,y3+botH-3,{align:'center',baseline:'middle'});
+  });
+}
+
+
+function drawToleranceSection(pdf, p, x, y, w, h) {
+  pdf.setDrawColor(0); pdf.setLineWidth(0.25);
+  const px=x+4, col2=x+w/2;
+  let cy=y+4;
+
+  const us=state.activeUnit==='metric'?'mm':'"';
+  const getTolStr=(code)=>{
+    const pi=document.getElementById('tol_plus_'+code);
+    const mi=document.getElementById('tol_minus_'+code);
+    const pv=(pi&&pi.value!=='')?parseFloat(pi.value):null;
+    const mv=(mi&&mi.value!=='')?parseFloat(mi.value):null;
+    const ps=pv!=null?'+'+pv.toFixed(4):'0.0000';
+    const ms=mv!=null?mv.toFixed(4):'0.0000';
+    return ps+'/'+ms+us;
+  };
+
+  // Heading
+  pdf.setFont('helvetica','bold'); pdf.setFontSize(6);
+  pdf.text('CUTTING GEOMETRY TOLERANCES:',px,cy); cy+=4.5;
+
+  const cutRows=[
+    ['Cut \u00D8 = '+getTolStr('diameter'),     'Primary = +/- 1\u00B0'],
+    ['Shank \u00D8 = (h6)',                       'Primary Land = +/-0.0020'],
+    ['LOC = '+getTolStr('loc'),                   'Secondary = +/- 2\u00B0'],
+    ['OAL = '+getTolStr('oal'),                   'Helix Angle = +/-1\u00B0'],
+    ['Corner Rad = '+getTolStr('corner_radius'),  'Rake Angle = +/-2\u00B0'],
+    ['',                                          'Core Diameter = +/- 0.005'],
+  ];
+  pdf.setFont('helvetica','normal'); pdf.setFontSize(5.5);
+  cutRows.forEach(([l,r])=>{
+    if(l)pdf.text(l,px,cy);
+    if(r)pdf.text(r,col2,cy);
+    cy+=3.4;
+  });
+
+  cy+=1.5;
+  pdf.setFont('helvetica','bold'); pdf.setFontSize(6);
+  pdf.text('GENERAL TOLERANCES:',px,cy); cy+=4.5;
+
+  const genRows=[
+    ['X/X  +/-1/64',    '0.000  +/- 0.002'],
+    ['0.0  +/- 0.1',    '0.0000  +/- 0.0005'],
+    ['0.00  +/- 0.010', 'Angles  +/-0.5\u00B0'],
+  ];
+  pdf.setFont('helvetica','normal'); pdf.setFontSize(5.5);
+  genRows.forEach(([l,r])=>{ pdf.text(l,px,cy); pdf.text(r,col2,cy); cy+=3.4; });
+}
+
+function formatScale(sc) {
+  // sc = PDF mm / real mm. Standard engineering scales and their ratios.
+  const standards = [
+    [0.1,'1:10'],[0.125,'1:8'],[0.2,'1:5'],[0.25,'1:4'],
+    [0.333,'1:3'],[0.5,'1:2'],[1.0,'1:1'],
+    [2.0,'2:1'],[4.0,'4:1'],[5.0,'5:1'],[10.0,'10:1']
+  ];
+  for(const [val, label] of standards){
+    if(Math.abs(sc - val) / val < 0.05) return label; // within 5%
+  }
+  return 'NTS'; // not to scale
+}
+
+async function generatePDF(drawingType) {
+  if(!state.module) return;
+  const p=state.module.getParams();
+  if(state.module.validate(p).length>0){ setSaveStatus('Fix errors before generating PDF','#e03030',3000); return; }
+
+  const btnId=drawingType==='customer'?'btnPDFCustomer':'btnPDFMfg';
+  const btn=document.getElementById(btnId);
+  if(btn)btn.disabled=true;
+  setSaveStatus('Generating PDF\u2026','#7a9ab0');
+
+  try {
+    const [jsPDF]=await Promise.all([loadJsPDF(), loadJsBarcode()]);
+
+    // Fetch part number and coating name
+    let partNum='', coatingName='';
+    if(state.recordId){
+      try{
+        const rows=await sbGet(`/rest/v1/tool_configurations?id=eq.${state.recordId}&select=part_number,coatings(name)`);
+        partNum=rows[0]?.part_number||'';
+        coatingName=rows[0]?.coatings?.name||'';
+      }catch(e){}
+    }
+
+    const barcodeImg=makeBarcodeDataURL(partNum);
+
+    // Page setup: Letter Landscape
+    const pdf=new jsPDF({orientation:'landscape',unit:'mm',format:'letter'});
+    const PW=279.4,PH=215.9,M=12;
+    const TB_H=58, TOL_W=118;
+    const TB_X=M+TOL_W, TB_Y=PH-M-TB_H;
+    const TB_W=PW-M-TB_X;
+    const DA_H=TB_Y-M-3;
+
+    // Page border
+    pdf.setDrawColor(0); pdf.setLineWidth(0.5);
+    pdf.rect(M,M,PW-2*M,PH-2*M);
+    // Section dividers
+    pdf.setLineWidth(0.3);
+    pdf.line(M,TB_Y,PW-M,TB_Y);   // horizontal above title block
+    pdf.line(TB_X,TB_Y,TB_X,PH-M); // vertical between tol + title block
+
+    // Tool class + part number top-right
+    pdf.setFontSize(7); pdf.setFont('helvetica','bold');
+    pdf.text(state.toolClass?.name||'', PW-M-2, M+5,{align:'right'});
+    if(partNum){pdf.setFont('helvetica','normal');pdf.setFontSize(6);pdf.text(partNum,PW-M-2,M+9,{align:'right'});}
+
+    // Draw sections
+    const sc = drawPDFProfile(pdf, p, M, M, PW-2*M, DA_H);
+    const scaleLabel = formatScale(sc);
+    drawTitleBlock(pdf, {coatingName}, TB_X, TB_Y, TB_W, TB_H, drawingType, partNum, barcodeImg, scaleLabel);
+    drawToleranceSection(pdf, p, M, TB_Y, TOL_W, TB_H);
+
+    const prefix=drawingType==='customer'?'Customer_Approval':'Cutter_Grinding';
+    const fname=`${prefix}_${partNum||state.toolClass?.class_code||'Drawing'}.pdf`;
+    pdf.save(fname);
+    setSaveStatus((drawingType==='customer'?'Customer approval':'Cutter grinding')+' drawing saved \u2713','#2db87a',3000);
+
+  } catch(e) {
+    setSaveStatus('PDF failed: '+e.message,'#e03030',5000);
+    console.error('[PDF]',e);
+  } finally {
+    if(btn)btn.disabled=false;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// BOOT
+// ═══════════════════════════════════════════════════════════════
+window.addEventListener('resize', () => { if(state.module) updateBuilder(); });
+initApp();
+</script>
+</body>
+</html>
